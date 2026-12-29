@@ -386,6 +386,8 @@
         subtitle: "Chamber I · The First Kiln",
         baseTemp: 998,
         coneLabel: "CONE 06",
+        thermalCracksEnabled: false,
+        spotlightEnabled: false,
         spawn: { x: 96, y: 468 },
         glazePalette: {
           surfaceBright: "#9cf2f7",
@@ -1196,7 +1198,7 @@
         collected === state.level.seals.length
           ? `${state.level.name} fired cleanly with every glaze seal set.`
           : `${state.level.name} cleared. Try gathering all seals for a full kiln bonus.`;
-      ui.btnNext.textContent = state.levelIndex < levels.length - 1 ? "Next Chamber" : "Cycle to Chamber I";
+      ui.btnNext.textContent = state.levelIndex < levels.length - 1 ? "Next Level" : "Replay Level 1";
     }
   }
 
@@ -2263,8 +2265,11 @@
     drawAmbientEmbers();
     drawFloatingTexts();
 
-    // Layer 10: Warm vignette framing
+    // Layer 10: Warm vignette framing & Level 1 introductory tutorial / objective
     drawKilnVignette();
+    if (state.mode === "playing" && state.level.id === 1 && !state.debugGrid) {
+      drawLevel1Tutorial();
+    }
 
     // Layer 11: Optional Phase 1 Debug / Collider Inspector
     if (state.debugGrid) {
@@ -3382,6 +3387,41 @@
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, ft.x, ft.y);
     }
+    ctx.restore();
+  }
+
+  function drawLevel1Tutorial() {
+    const c = state.level.upperCistern;
+    const p1 = state.level.screwPumps && state.level.screwPumps[0];
+    const delivered = c ? c.deliveredParcels : 0;
+    const required = c ? c.requiredParcels : 12;
+
+    let hint = "Step 1: Walk to SCREW-PUMP I and hold [E] (or drag crank) clockwise!";
+    if (delivered >= required) {
+      hint = "Cistern Full! Firing complete!";
+    } else if (delivered > 0 || (p1 && p1.active)) {
+      hint = `Step 2: Keep rotating clockwise to deliver ${required} water parcels (${delivered}/${required})!`;
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 11, 8, 0.84)";
+    roundRectPath(ctx, 48, 18, 520, 86, 10);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(217, 161, 91, 0.55)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.fillStyle = "#9ef4fa";
+    ctx.fillText(`OBJECTIVE: Fill Upper Cistern (${delivered} / ${required} Water Parcels)`, 64, 40);
+
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillStyle = "#f2cf94";
+    ctx.fillText("CONTROLS: [A/D] Move · [Space] Jump · [E/Q] Rotate Pump · [Drag/Scroll]", 64, 62);
+
+    ctx.fillStyle = "#ffe8c2";
+    ctx.fillText(hint, 64, 84);
     ctx.restore();
   }
 
