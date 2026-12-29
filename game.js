@@ -52,6 +52,7 @@
     btnChamber: document.getElementById("btn-chamber"),
     btnDebug: document.getElementById("btn-debug"),
     btnAudio: document.getElementById("btn-audio"),
+    btnBgm: document.getElementById("btn-bgm"),
     btnReset: document.getElementById("btn-reset"),
     btnPause: document.getElementById("btn-pause"),
     btnPlay: document.getElementById("btn-play"),
@@ -59,6 +60,8 @@
     btnOpenInstructions: document.getElementById("btn-open-instructions"),
     btnMenuSound: document.getElementById("btn-menu-sound"),
     labelMenuSound: document.getElementById("label-menu-sound"),
+    btnMenuBgm: document.getElementById("btn-menu-bgm"),
+    labelMenuBgm: document.getElementById("label-menu-bgm"),
     iconSoundOn: document.getElementById("icon-sound-on"),
     iconSoundOff: document.getElementById("icon-sound-off"),
     btnMenuRestart: document.getElementById("btn-menu-restart"),
@@ -103,10 +106,12 @@
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.bgmEnabled = true;
+      this.bgmOsc = null;
+      this.bgmGain = null;
     }
 
     unlock() {
-      if (!this.enabled) return;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
@@ -115,6 +120,45 @@
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => { });
       }
+      if (this.bgmEnabled && !this.bgmOsc) {
+        this.startBGM();
+      }
+    }
+
+    startBGM() {
+      if (!this.bgmEnabled || !this.ctx || this.bgmOsc) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(110, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.018, this.ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      this.bgmOsc = osc;
+      this.bgmGain = gain;
+    }
+
+    stopBGM() {
+      if (this.bgmOsc) {
+        try {
+          this.bgmOsc.stop();
+          this.bgmOsc.disconnect();
+        } catch (_) { }
+        this.bgmOsc = null;
+        this.bgmGain = null;
+      }
+    }
+
+    toggleBGM() {
+      this.bgmEnabled = !this.bgmEnabled;
+      if (this.bgmEnabled) {
+        this.unlock();
+        this.startBGM();
+      } else {
+        this.stopBGM();
+      }
+      return this.bgmEnabled;
     }
 
     toggle() {
@@ -1487,9 +1531,12 @@
       const badgeEl = document.getElementById(`badge-level-${idx}`);
       const bestEl = document.getElementById(`best-level-${idx}`);
       const cleared = Boolean(state.progress.cleared[idx]);
+      const unlocked = idx === 0 || Boolean(state.progress.unlocked && state.progress.unlocked[idx]);
       const best = state.progress.bestScores[idx];
+      card.disabled = !unlocked;
+      card.style.opacity = unlocked ? "1" : "0.52";
       if (badgeEl) {
-        badgeEl.textContent = cleared ? "CLEARED" : idx === state.levelIndex ? "ACTIVE" : "READY";
+        badgeEl.textContent = !unlocked ? "LOCKED" : cleared ? "CLEARED" : idx === state.levelIndex ? "ACTIVE" : "READY";
         badgeEl.classList.toggle("cleared", cleared);
       }
       if (bestEl) {
@@ -1521,6 +1568,10 @@
     if (newMode === "level_complete") {
       const collected = state.level.seals.filter((s) => s.collected).length;
       state.progress.cleared[state.levelIndex] = true;
+      if (state.levelIndex + 1 < levels.length) {
+        state.progress.unlocked = state.progress.unlocked || { 0: true };
+        state.progress.unlocked[state.levelIndex + 1] = true;
+      }
       const prevBest = state.progress.bestScores[state.levelIndex] || 0;
       if (state.score > prevBest) {
         state.progress.bestScores[state.levelIndex] = state.score;
@@ -1601,6 +1652,14 @@
     const soundOn = audio.enabled;
     ui.btnAudio.setAttribute("aria-pressed", String(soundOn));
     ui.btnAudio.textContent = soundOn ? "SFX" : "Mute";
+    if (ui.btnBgm) {
+      ui.btnBgm.setAttribute("aria-pressed", String(audio.bgmEnabled));
+      ui.btnBgm.textContent = audio.bgmEnabled ? "BGM" : "BGM Off";
+    }
+    if (ui.btnMenuBgm && ui.labelMenuBgm) {
+      ui.btnMenuBgm.setAttribute("aria-pressed", String(audio.bgmEnabled));
+      ui.labelMenuBgm.textContent = audio.bgmEnabled ? "Music: On" : "Music: Off";
+    }
     if (ui.btnMenuSound) {
       ui.btnMenuSound.setAttribute("aria-pressed", String(soundOn));
       ui.labelMenuSound.textContent = soundOn ? "Sound: On" : "Sound: Off";
@@ -1836,6 +1895,10 @@
       audio.toggle();
       syncUI();
     }
+    if (input.wasPressed("KeyB")) {
+      audio.toggleBGM();
+      syncUI();
+    }
     if (input.wasPressed("Digit1")) {
       loadLevel(0, false);
       setMode("playing");
@@ -1867,7 +1930,10 @@
     state.vat.step(dt);
 
     if (state.level.spotlightEnabled && state.level.spotlight) {
-      state.level.spotlight.angle += state.level.spotlight.speed * dt;
+      const fillProg = state.level.upperCistern ? state.level.upperCistern.fill : 0;
+      const dynamicSpeed = 0.48 + fillProg * 0.32 + Math.sin(state.globalTime * 0.65) * 0.16;
+      state.level.spotlight.speed = dynamicSpeed;
+      state.level.spotlight.angle += dynamicSpeed * dt;
     }
 
     if (state.mode === "title") {
@@ -2177,8 +2243,10 @@
           tc.progress = 0;
           tc.dir = 1;
         } else if (tc.phase === "active") {
+          const fillBoost = lvl.id === 3 && lvl.upperCistern ? 1 + lvl.upperCistern.fill * 0.45 : 1;
+          const effSpeed = tc.speed * fillBoost;
           if (tc.pattern === "pingpong") {
-            tc.progress += dt * tc.speed * tc.dir;
+            tc.progress += dt * effSpeed * tc.dir;
             if (tc.progress >= 1) {
               tc.progress = 1;
               tc.dir = -1;
@@ -2187,7 +2255,7 @@
               tc.dir = 1;
             }
           } else {
-            tc.progress = Math.min(1, tc.progress + dt * tc.speed);
+            tc.progress = Math.min(1, tc.progress + dt * effSpeed);
           }
           // Check player collision against active crack segments
           const maxSeg = Math.max(1, Math.floor(tc.progress * (tc.pts.length - 1)));
@@ -2478,8 +2546,10 @@
       }
 
       // Phase 6 & 21: Animated water parcels through N-node screw assembly -> upper cistern
+      const surgeWindow = lvl.id === 3 && (state.elapsedTime % 14) < 6;
+      const surgeMult = surgeWindow ? 1.25 : 1.0;
       if (p1 && p1.angularVel > 0.35) {
-        state.parcelSpawnTimer -= dt * (p1.angularVel / 9.5);
+        state.parcelSpawnTimer -= dt * (p1.angularVel / 9.5) * surgeMult;
         if (state.parcelSpawnTimer <= 0 && state.waterParcels.length < 20) {
           state.parcelSpawnTimer = 0.32;
           state.waterParcels.push({
@@ -4077,6 +4147,7 @@
     const lost = state.level.evaporatedParcels || 0;
     const pumps = state.level.screwPumps || [];
     const allPumpsActive = pumps.length > 0 && pumps.every((sp) => sp.angularVel > 0.35);
+    const surgeActive = state.level.id === 3 && (state.elapsedTime % 14) < 6;
 
     ctx.save();
     ctx.fillStyle = "rgba(18, 11, 8, 0.86)";
@@ -4091,7 +4162,7 @@
     ctx.fillStyle = state.level.id === 3 ? "#9efbe0" : "#a9d4ff";
     ctx.fillText(
       state.level.id === 3
-        ? `FINAL CHALLENGE: Transport ${required} Parcels (3-Node Sync + Spotlight)`
+        ? `THE KILN AWAKENING: Fill Cistern (${delivered}/${required}) · ${surgeActive ? "SURGE 1.25x!" : "STEADY"}`
         : `OBJECTIVE: Transport ${required} Water Parcels (Avoid Thermal Cracks!)`,
       64,
       40
@@ -4458,6 +4529,13 @@
       setMenuView("instructions");
     });
     ui.btnMenuSound.addEventListener("click", toggleSound);
+    if (ui.btnMenuBgm) {
+      ui.btnMenuBgm.addEventListener("click", () => {
+        audio.toggleBGM();
+        audio.uiClick();
+        syncUI();
+      });
+    }
     ui.btnMenuRestart.addEventListener("click", () => enterGameplay(true));
     ui.btnTitleDebug.addEventListener("click", () => {
       state.debugGrid = true;
@@ -4533,6 +4611,13 @@
       canvas.focus({ preventScroll: true });
     });
     ui.btnAudio.addEventListener("click", toggleSound);
+    if (ui.btnBgm) {
+      ui.btnBgm.addEventListener("click", () => {
+        audio.toggleBGM();
+        audio.uiClick();
+        syncUI();
+      });
+    }
     ui.btnChamber.addEventListener("click", () => {
       audio.unlock();
       loadLevel(state.levelIndex + 1, false);
