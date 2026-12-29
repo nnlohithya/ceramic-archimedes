@@ -1003,6 +1003,8 @@
     embers: [],
     vatBubbles: [],
     ambientDrops: [],
+    waterParcels: [],
+    parcelSpawnTimer: 0,
     player: null,
     progress: loadProgress(),
   };
@@ -1111,6 +1113,8 @@
     state.particles = [];
     state.floatingTexts = [];
     state.ambientDrops = [];
+    state.waterParcels = [];
+    state.parcelSpawnTimer = 0;
     state.contacts = [];
     state.elapsedTime = 0;
     state.score = 0;
@@ -1977,6 +1981,85 @@
           lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow, 0, 1);
         }
       }
+
+      // Phase 6: Animated water parcels entering from lower water source -> screw assembly -> upper cistern
+      if (p1 && p1.angularVel > 0.35) {
+        state.parcelSpawnTimer -= dt * (p1.angularVel / 9.5);
+        if (state.parcelSpawnTimer <= 0 && state.waterParcels.length < 18) {
+          state.parcelSpawnTimer = 0.32;
+          state.waterParcels.push({
+            stage: "pump1",
+            t: 0,
+            x: p1.x1,
+            y: p1.y1,
+            r: 6.5,
+            trail: [],
+          });
+          vat.splashAt(p1.x1, 55, 1);
+        }
+      }
+
+      for (let i = state.waterParcels.length - 1; i >= 0; i--) {
+        const wp = state.waterParcels[i];
+        wp.trail.push({ x: wp.x, y: wp.y });
+        if (wp.trail.length > 6) wp.trail.shift();
+
+        if (wp.stage === "pump1" && p1) {
+          wp.t += (p1.angularVel / 9.5) * 0.72 * dt;
+          if (wp.t < 0) {
+            vat.splashAt(p1.x1, 70, 2);
+            state.waterParcels.splice(i, 1);
+            continue;
+          }
+          if (wp.t >= 1) {
+            wp.stage = "trough";
+            wp.t = 0;
+          }
+          const wobble = Math.sin(wp.t * 14 + p1.spin) * 4;
+          wp.x = lerp(p1.x1, p1.x2, wp.t);
+          wp.y = lerp(p1.y1, p1.y2, wp.t) + wobble;
+        } else if (wp.stage === "trough" && p1 && p2) {
+          const vel = Math.abs(p1.angularVel) > 0.35 ? p1.angularVel : p2.angularVel;
+          wp.t += (vel / 9.5) * 1.45 * dt;
+          if (wp.t < 0) {
+            wp.stage = "pump1";
+            wp.t = 0.98;
+          } else if (wp.t >= 1) {
+            wp.stage = "pump2";
+            wp.t = 0;
+          }
+          wp.x = lerp(p1.x2, p2.x1, clamp(wp.t, 0, 1));
+          wp.y = lerp(p1.y2, p2.y1, clamp(wp.t, 0, 1));
+        } else if (wp.stage === "pump2" && p2) {
+          wp.t += (p2.angularVel / 9.5) * 0.72 * dt;
+          if (wp.t < 0) {
+            wp.stage = "trough";
+            wp.t = 0.98;
+          } else if (wp.t >= 1) {
+            // Collision with Upper Cistern!
+            if (lvl.upperCistern) {
+              const c = lvl.upperCistern;
+              const surfY = c.y + c.h - 4 - (c.h - 8) * c.fill;
+              spawnParticles(wp.x, surfY, 6, {
+                color: lvl.glazePalette.droplet,
+                speedMin: 40,
+                speedMax: 130,
+                angleSpread: Math.PI * 0.8,
+              });
+            }
+            state.waterParcels.splice(i, 1);
+            continue;
+          }
+          const wobble = Math.sin(wp.t * 14 + p2.spin) * 4;
+          wp.x = lerp(p2.x1, p2.x2, wp.t);
+          wp.y = lerp(p2.y1, p2.y2, wp.t) + wobble;
+        }
+
+        // Collision detection: parcel vs player vessel
+        if (Collisions.circleAabbOverlap(wp.x, wp.y, wp.r, p)) {
+          p.glazeCoat = Math.min(1, p.glazeCoat + 0.04);
+        }
+      }
     }
 
     // Player vs goal kiln arch
@@ -2129,10 +2212,11 @@
     // Layer 4: Background rim & vat interior backing
     drawGlazeVatBack();
 
-    // Layer 5: Platforms, shelves, screw-pumps, upper cistern, ember grates & exit kiln arch
+    // Layer 5: Platforms, shelves, screw-pumps, water parcels, upper cistern, ember grates & exit kiln arch
     drawExitKilnArch();
     drawPlatforms();
     drawScrewPumps();
+    drawWaterParcels();
     drawUpperCistern();
     drawHazards();
 
@@ -2635,6 +2719,32 @@
       }
       ctx.restore();
     }
+  }
+
+  function drawWaterParcels() {
+    if (!state.waterParcels || state.waterParcels.length === 0) return;
+    const pal = state.level.glazePalette;
+    ctx.save();
+    for (const wp of state.waterParcels) {
+      for (let i = 0; i < wp.trail.length; i++) {
+        const pt = wp.trail[i];
+        ctx.globalAlpha = (i / wp.trail.length) * 0.4;
+        ctx.fillStyle = pal.droplet;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, wp.r * (0.45 + 0.45 * (i / wp.trail.length)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.95;
+      const g = ctx.createRadialGradient(wp.x - 2, wp.y - 2, 1, wp.x, wp.y, wp.r);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.45, pal.surfaceBright);
+      g.addColorStop(1, pal.surfaceMid);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(wp.x, wp.y, wp.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawUpperCistern() {
