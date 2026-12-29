@@ -369,11 +369,11 @@
       {
         id: 1,
         roman: "I",
-        name: "The Bisque Arch",
-        subtitle: "Chamber I · The Bisque Arch",
+        name: "The First Kiln",
+        subtitle: "Chamber I · The First Kiln",
         baseTemp: 998,
         coneLabel: "CONE 06",
-        spawn: { x: 145, y: 468 },
+        spawn: { x: 96, y: 468 },
         glazePalette: {
           surfaceBright: "#9cf2f7",
           surfaceMid: "#3eb1be",
@@ -384,70 +384,99 @@
           glow: "rgba(70, 182, 194, 0.32)",
         },
         vat: {
-          x: 340,
-          y: 486,
-          w: 580,
-          h: 192,
-          baseSurfaceY: 504,
-          maxRise: 48,
+          x: 190,
+          y: 520,
+          w: 460,
+          h: 158,
+          baseSurfaceY: 536,
+          maxRise: 42,
           density: 1.0,
-          numCols: 46,
+          numCols: 38,
         },
+        upperCistern: {
+          x: 936,
+          y: 206,
+          w: 176,
+          h: 90,
+          fill: 0,
+        },
+        screwPumps: [
+          {
+            id: "pump1",
+            label: "SCREW-PUMP I",
+            x1: 584,
+            y1: 548,
+            x2: 734,
+            y2: 416,
+            active: false,
+            spin: 0,
+            rate: 0.38,
+            needsTransfer: false,
+          },
+          {
+            id: "pump2",
+            label: "SCREW-PUMP II",
+            x1: 778,
+            y1: 416,
+            x2: 944,
+            y2: 248,
+            active: false,
+            spin: 0,
+            rate: 0.38,
+            needsTransfer: true,
+          },
+        ],
         goal: {
-          x: 1110,
-          y: 256,
+          x: 1138,
+          y: 178,
           w: 94,
           h: 118,
         },
         updrafts: [],
-        hazards: [
-          { x: 120, y: 660, w: 120, h: 18, type: "ember_grate" },
-          { x: 1004, y: 660, w: 160, h: 18, type: "ember_grate" },
-        ],
+        hazards: [],
         platforms: [
-          // Outer kiln floor & side masonry decks
-          { x: 0, y: 678, w: 1280, h: 42, type: "brick" },
-          { x: 0, y: 540, w: 340, h: 138, type: "brick" },
-          { x: 920, y: 540, w: 360, h: 138, type: "brick" },
-          // Vat rim lips (stoneware coping)
-          { x: 316, y: 484, w: 34, h: 20, type: "rim" },
-          { x: 910, y: 484, w: 34, h: 20, type: "rim" },
-          // Left stepping brick & kiln shelves
-          { x: 74, y: 516, w: 180, h: 24, type: "brick" },
-          { x: 112, y: 412, w: 168, h: 18, type: "shelf", oneWay: true },
-          // Hanging center shelves above the glaze vat
-          { x: 376, y: 390, w: 168, h: 18, type: "shelf", oneWay: true },
-          { x: 632, y: 306, w: 176, h: 18, type: "brass", oneWay: true },
-          { x: 526, y: 206, w: 142, h: 16, type: "shelf", oneWay: true },
-          // Right-side raised kiln pedestal for the exit arch
-          { x: 956, y: 374, w: 280, h: 30, type: "brick" },
-          { x: 972, y: 404, w: 248, h: 136, type: "brick_pillar" },
-          // Submerged stepping stone inside vat
-          { x: 560, y: 616, w: 140, h: 62, type: "brick" },
+          // Chamber floor & clay walls
+          { x: 0, y: 678, w: 1280, h: 42, type: "clay_wall" },
+          { x: 0, y: 0, w: 36, h: 678, type: "clay_wall" },
+          { x: 1244, y: 0, w: 36, h: 678, type: "clay_wall" },
+          // Left clay-wall entry deck
+          { x: 36, y: 540, w: 154, h: 138, type: "clay_wall" },
+          // Right clay-wall support column under upper cistern & exit
+          { x: 650, y: 540, w: 594, h: 138, type: "clay_wall" },
+          // Vat coping rims
+          { x: 174, y: 518, w: 28, h: 20, type: "rim" },
+          { x: 636, y: 518, w: 28, h: 20, type: "rim" },
+          // Beginner-friendly ascending stone platforms
+          { x: 74, y: 446, w: 146, h: 24, type: "stone" },
+          { x: 268, y: 382, w: 164, h: 24, type: "stone" },
+          { x: 486, y: 446, w: 166, h: 24, type: "stone" },
+          // Mid transfer-basin stone ledge (connects Screw-Pump I -> II)
+          { x: 694, y: 416, w: 140, h: 24, type: "stone" },
+          // Upper stone platform supporting Upper Cistern & Exit Arch
+          { x: 896, y: 296, w: 348, h: 26, type: "stone" },
         ],
         bobbers: [
-          { x: 465, y: 506, w: 62, h: 42, density: 0.48, kind: "jar" },
-          { x: 765, y: 504, w: 88, h: 36, density: 0.42, kind: "raft" },
+          { x: 290, y: 536, w: 62, h: 42, density: 0.48, kind: "jar" },
+          { x: 442, y: 534, w: 86, h: 36, density: 0.42, kind: "raft" },
         ],
         seals: [
-          { id: "s1", x: 196, y: 360, r: 16, collected: false },
-          { id: "s2", x: 460, y: 336, r: 16, collected: false },
-          { id: "s3", x: 630, y: 580, r: 16, collected: false },
-          { id: "s4", x: 720, y: 252, r: 16, collected: false },
+          { id: "s1", x: 146, y: 396, r: 16, collected: false },
+          { id: "s2", x: 350, y: 332, r: 16, collected: false },
+          { id: "s3", x: 568, y: 396, r: 16, collected: false },
+          { id: "s4", x: 764, y: 364, r: 16, collected: false },
         ],
         spyHoles: [
-          { x: 250, y: 215, r: 34 },
-          { x: 640, y: 155, r: 42 },
-          { x: 1030, y: 195, r: 34 },
+          { x: 230, y: 205, r: 34 },
+          { x: 640, y: 150, r: 42 },
+          { x: 1030, y: 145, r: 32 },
         ],
         shelfProps: [
-          { x: 42, y: 356, items: ["amphora", "bowl", "vase"] },
-          { x: 890, y: 218, items: ["saggar", "teapot", "vase"] },
-          { x: 1126, y: 504, items: ["amphora", "saggar"] },
+          { x: 52, y: 332, items: ["amphora", "bowl", "vase"] },
+          { x: 690, y: 236, items: ["saggar", "teapot", "vase"] },
         ],
         lanterns: [
-          { x: 356, y: 0, ropeLen: 154 },
-          { x: 892, y: 0, ropeLen: 138 },
+          { x: 360, y: 0, ropeLen: 148 },
+          { x: 860, y: 0, ropeLen: 132 },
         ],
         seed: 101,
       },
@@ -1040,6 +1069,9 @@
       ...def,
       seals: def.seals.map((s) => ({ ...s, collected: false })),
       bobbers: def.bobbers.map((b) => ({ ...b })),
+      screwPumps: def.screwPumps ? def.screwPumps.map((sp) => ({ ...sp })) : [],
+      upperCistern: def.upperCistern ? { ...def.upperCistern, fill: 0 } : null,
+      transferFill: 0,
     };
 
     state.vat = new GlazeVat(def.vat);
@@ -1332,6 +1364,27 @@
       if (Collisions.circleCircle(cx, cy, 108, s.x, s.y, s.r)) {
         collectSeal(s);
       }
+    }
+
+    // Activate nearby Archimedes screw-pumps
+    if (state.level.screwPumps) {
+      for (const sp of state.level.screwPumps) {
+        const mx = (sp.x1 + sp.x2) * 0.5;
+        const my = (sp.y1 + sp.y2) * 0.5;
+        if (Collisions.circleCircle(cx, cy, 128, sp.x1, sp.y1, 26) || Collisions.circleCircle(cx, cy, 128, mx, my, 26)) {
+          activateScrewPump(sp);
+        }
+      }
+    }
+  }
+
+  function activateScrewPump(sp) {
+    if (!sp.active) {
+      sp.active = true;
+      state.score += 100;
+      audio.sealCollect(2);
+      spawnFloatingText((sp.x1 + sp.x2) * 0.5, (sp.y1 + sp.y2) * 0.5 - 24, `${sp.label} ON!`, "#9ef4fa");
+      syncUI();
     }
   }
 
@@ -1773,6 +1826,20 @@
         }
       }
 
+      // Bead vs Archimedes screw-pumps
+      if (!remove && lvl.screwPumps) {
+        for (const sp of lvl.screwPumps) {
+          const mx = (sp.x1 + sp.x2) * 0.5;
+          const my = (sp.y1 + sp.y2) * 0.5;
+          if (Collisions.circleCircle(b.x, b.y, b.r + 14, sp.x1, sp.y1, 22) || Collisions.circleCircle(b.x, b.y, b.r + 14, mx, my, 22)) {
+            activateScrewPump(sp);
+            spawnParticles(b.x, b.y, 8, { color: lvl.glazePalette.droplet, speedMin: 50, speedMax: 160 });
+            remove = true;
+            break;
+          }
+        }
+      }
+
       if (remove) {
         state.beads.splice(i, 1);
       }
@@ -1785,10 +1852,27 @@
       }
     }
 
+    // Step Archimedes screw-pumps & upper cistern
+    if (lvl.screwPumps && lvl.screwPumps.length > 0) {
+      const p1 = lvl.screwPumps[0];
+      const p2 = lvl.screwPumps[1];
+      if (p1 && p1.active) {
+        p1.spin += dt * 7.5;
+        lvl.transferFill = Math.min(1, lvl.transferFill + p1.rate * dt);
+      }
+      if (p2 && p2.active) {
+        p2.spin += dt * 7.5;
+        if (lvl.transferFill > 0.12 && lvl.upperCistern) {
+          lvl.upperCistern.fill = Math.min(1, lvl.upperCistern.fill + p2.rate * dt);
+        }
+      }
+    }
+
     // Player vs goal kiln arch
     const collectedCount = lvl.seals.filter((s) => s.collected).length;
     const allSealsCollected = collectedCount === lvl.seals.length;
-    if (allSealsCollected && Collisions.aabbOverlap(p.x, p.y, p.w, p.h, lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h)) {
+    const cisternReady = !lvl.upperCistern || lvl.upperCistern.fill >= 0.99;
+    if (allSealsCollected && cisternReady && Collisions.aabbOverlap(p.x, p.y, p.w, p.h, lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h)) {
       state.score += 300;
       audio.complete();
       spawnParticles(lvl.goal.x + lvl.goal.w * 0.5, lvl.goal.y + lvl.goal.h * 0.5, 28, {
@@ -1934,9 +2018,11 @@
     // Layer 4: Background rim & vat interior backing
     drawGlazeVatBack();
 
-    // Layer 5: Platforms, shelves, ember grates & exit kiln arch
+    // Layer 5: Platforms, shelves, screw-pumps, upper cistern, ember grates & exit kiln arch
     drawExitKilnArch();
     drawPlatforms();
+    drawScrewPumps();
+    drawUpperCistern();
     drawHazards();
 
     // Layer 6: Glaze seals (collectibles)
@@ -2178,11 +2264,42 @@
 
   function drawPlatforms() {
     for (const p of state.level.platforms) {
-      if (p.type === "brick" || p.type === "brick_pillar") {
+      if (p.type === "stone") {
+        // Chiseled limestone/granite platform
         const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
-        g.addColorStop(0, p.type === "brick" ? "#8c462b" : "#5e2d1c");
-        g.addColorStop(0.55, "#592b1b");
-        g.addColorStop(1, "#2f170f");
+        g.addColorStop(0, "#9b9388");
+        g.addColorStop(0.45, "#6e685f");
+        g.addColorStop(1, "#44403b");
+        ctx.fillStyle = g;
+        roundRectPath(ctx, p.x, p.y, p.w, p.h, 4);
+        ctx.fill();
+
+        // Stone block seams
+        ctx.strokeStyle = "rgba(22, 18, 16, 0.45)";
+        ctx.lineWidth = 1.4;
+        for (let sx = p.x + 42; sx < p.x + p.w - 14; sx += 44) {
+          ctx.beginPath();
+          ctx.moveTo(sx, p.y + 2);
+          ctx.lineTo(sx, p.y + p.h - 2);
+          ctx.stroke();
+        }
+        // Crisp sunlit top bevel
+        ctx.fillStyle = "rgba(246, 238, 222, 0.42)";
+        ctx.fillRect(p.x + 3, p.y + 1, p.w - 6, 3);
+        ctx.strokeStyle = "rgba(224, 212, 194, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+      } else if (p.type === "clay_wall" || p.type === "brick" || p.type === "brick_pillar") {
+        const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+        if (p.type === "clay_wall") {
+          g.addColorStop(0, "#9e5334");
+          g.addColorStop(0.5, "#743822");
+          g.addColorStop(1, "#3e1d12");
+        } else {
+          g.addColorStop(0, p.type === "brick" ? "#8c462b" : "#5e2d1c");
+          g.addColorStop(0.55, "#592b1b");
+          g.addColorStop(1, "#2f170f");
+        }
         ctx.fillStyle = g;
         ctx.fillRect(p.x, p.y, p.w, p.h);
 
@@ -2267,6 +2384,138 @@
         }
       }
     }
+  }
+
+  function drawScrewPumps() {
+    const pumps = state.level.screwPumps;
+    if (!pumps || pumps.length === 0) return;
+    const pal = state.level.glazePalette;
+    const p = state.player;
+    const pcx = p.x + p.w * 0.5;
+    const pcy = p.y + p.h * 0.5;
+
+    // Connecting brass transfer trough between Pump I and Pump II
+    if (pumps.length >= 2) {
+      const a = pumps[0];
+      const b = pumps[1];
+      ctx.save();
+      ctx.strokeStyle = state.level.transferFill > 0.12 ? pal.surfaceBright : "#7a532d";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(a.x2, a.y2);
+      ctx.lineTo(b.x1, b.y1);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const sp of pumps) {
+      const dx = sp.x2 - sp.x1;
+      const dy = sp.y2 - sp.y1;
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.translate(sp.x1, sp.y1);
+      ctx.rotate(ang);
+
+      // Outer terracotta/brass screw casing
+      ctx.fillStyle = "rgba(42, 24, 15, 0.9)";
+      roundRectPath(ctx, 0, -13, len, 26, 8);
+      ctx.fill();
+      ctx.strokeStyle = sp.active ? pal.surfaceBright : "#d9a15b";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Animated helical Archimedes screw coils
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(4, -10, len - 8, 20);
+      ctx.clip();
+      const phase = sp.spin % 22;
+      ctx.strokeStyle = sp.active ? pal.surfaceBright : "#c98b4b";
+      ctx.lineWidth = 3.2;
+      for (let x = -22 + phase; x < len + 22; x += 22) {
+        ctx.beginPath();
+        ctx.moveTo(x, -10);
+        ctx.lineTo(x + 12, 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+
+      // Intake crank wheel at (x1, y1)
+      ctx.save();
+      ctx.translate(sp.x1, sp.y1);
+      ctx.rotate(sp.spin * 0.6);
+      ctx.fillStyle = sp.active ? pal.surfaceMid : "#8a5a2b";
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f4d299";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.moveTo(0, -10);
+      ctx.lineTo(0, 10);
+      ctx.stroke();
+      ctx.restore();
+
+      // Clear visual indicator & prompt
+      const mx = (sp.x1 + sp.x2) * 0.5;
+      const my = (sp.y1 + sp.y2) * 0.5;
+      const near = Math.hypot(pcx - sp.x1, pcy - sp.y1) < 128 || Math.hypot(pcx - mx, pcy - my) < 128;
+      ctx.save();
+      ctx.font = "bold 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = sp.active ? "#9ef4fa" : near ? "#ffe4a8" : "#d9b386";
+      ctx.fillText(sp.active ? `${sp.label} · ACTIVE` : `${sp.label} [E / LMB]`, mx, my - 24);
+      ctx.restore();
+    }
+  }
+
+  function drawUpperCistern() {
+    const c = state.level.upperCistern;
+    if (!c) return;
+    const pal = state.level.glazePalette;
+
+    ctx.save();
+    // Stone cistern basin
+    ctx.fillStyle = "rgba(24, 16, 12, 0.9)";
+    roundRectPath(ctx, c.x, c.y, c.w, c.h, 6);
+    ctx.fill();
+
+    // Rising water fill inside cistern
+    if (c.fill > 0.01) {
+      const fillH = (c.h - 8) * c.fill;
+      const fy = c.y + c.h - 4 - fillH;
+      const wg = ctx.createLinearGradient(0, fy, 0, c.y + c.h);
+      wg.addColorStop(0, pal.bodyTop);
+      wg.addColorStop(1, pal.bodyDeep);
+      ctx.fillStyle = wg;
+      ctx.fillRect(c.x + 4, fy, c.w - 8, fillH);
+      ctx.fillStyle = pal.surfaceBright;
+      ctx.fillRect(c.x + 4, fy, c.w - 8, 3);
+    }
+
+    ctx.strokeStyle = c.fill >= 0.99 ? pal.surfaceBright : "#9e9488";
+    ctx.lineWidth = 3;
+    roundRectPath(ctx, c.x, c.y, c.w, c.h, 6);
+    ctx.stroke();
+
+    // Clear visual indicator
+    ctx.font = "bold 10px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = c.fill >= 0.99 ? "#9ef4fa" : "#f2cf94";
+    ctx.fillText(`UPPER CISTERN ${Math.round(c.fill * 100)}%`, c.x + c.w * 0.5, c.y - 8);
+
+    // Lower water source indicator plaque
+    const vat = state.vat;
+    ctx.fillStyle = "rgba(242, 207, 148, 0.85)";
+    ctx.fillText("LOWER WATER SOURCE", vat.x + vat.w * 0.5, vat.y + vat.h - 10);
+    ctx.restore();
   }
 
   function drawHazards() {
