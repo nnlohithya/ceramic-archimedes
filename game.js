@@ -1218,6 +1218,7 @@
       upperCistern: def.upperCistern
         ? { ...def.upperCistern, fill: 0, deliveredParcels: 0 }
         : null,
+      evaporatedParcels: 0,
       transferFill: 0,
     };
 
@@ -2307,6 +2308,7 @@
             if (evaporated) break;
           }
           if (evaporated) {
+            lvl.evaporatedParcels = (lvl.evaporatedParcels || 0) + 1;
             state.score = Math.max(0, state.score - 15);
             audio.bump();
             spawnParticles(wp.x, wp.y, 10, { color: "#ffd8a8", speedMin: 40, speedMax: 130, gravity: -60 });
@@ -2527,10 +2529,11 @@
     drawAmbientEmbers();
     drawFloatingTexts();
 
-    // Layer 10: Warm vignette framing & Level 1 introductory tutorial / objective
+    // Layer 10: Warm vignette framing & Level 1/2 objective HUDs
     drawKilnVignette();
-    if (state.mode === "playing" && state.level.id === 1 && !state.debugGrid) {
-      drawLevel1Tutorial();
+    if (state.mode === "playing" && !state.debugGrid) {
+      if (state.level.id === 1) drawLevel1Tutorial();
+      else if (state.level.id === 2) drawLevel2ObjectiveHUD();
     }
 
     // Layer 11: Optional Phase 1 Debug / Collider Inspector
@@ -3759,6 +3762,54 @@
 
     ctx.fillStyle = "#ffe8c2";
     ctx.fillText(hint, 64, 84);
+    ctx.restore();
+  }
+
+  function drawLevel2ObjectiveHUD() {
+    const c = state.level.upperCistern;
+    if (!c) return;
+    const delivered = c.deliveredParcels;
+    const required = c.requiredParcels;
+    const inTransit = state.waterParcels ? state.waterParcels.length : 0;
+    const lost = state.level.evaporatedParcels || 0;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 11, 8, 0.86)";
+    roundRectPath(ctx, 48, 18, 470, 88, 10);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(169, 212, 255, 0.52)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.fillStyle = "#a9d4ff";
+    ctx.fillText(`OBJECTIVE: Transport ${required} Water Parcels (Avoid Thermal Cracks!)`, 64, 40);
+
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillStyle = "#f2cf94";
+    ctx.fillText(`DELIVERED: ${delivered}/${required}   IN TRANSIT: ${inTransit}   LOST: ${lost}`, 64, 62);
+
+    // Real-time cistern progress bar
+    const bx = 64;
+    const by = 74;
+    const bw = 360;
+    const bh = 12;
+    ctx.fillStyle = "rgba(12, 8, 6, 0.9)";
+    roundRectPath(ctx, bx, by, bw, bh, 4);
+    ctx.fill();
+    if (c.fill > 0.01) {
+      ctx.fillStyle = state.level.glazePalette.surfaceBright;
+      roundRectPath(ctx, bx + 2, by + 2, (bw - 4) * c.fill, bh - 4, 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#d9a15b";
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, bx, by, bw, bh, 4);
+    ctx.stroke();
+
+    ctx.fillStyle = "#e8f4ff";
+    ctx.fillText(`${Math.round(c.fill * 100)}%`, bx + bw + 12, by + 10);
     ctx.restore();
   }
 
