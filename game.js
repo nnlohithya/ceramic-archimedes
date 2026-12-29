@@ -42,9 +42,11 @@
 
   const ui = {
     chamberLabel: document.getElementById("chamber-label"),
+    hudDelivery: document.getElementById("hud-delivery"),
+    hudTime: document.getElementById("hud-time"),
+    hudPump: document.getElementById("hud-pump"),
+    hudThermal: document.getElementById("hud-thermal"),
     hudSeals: document.getElementById("hud-seals"),
-    hudDisplacement: document.getElementById("hud-displacement"),
-    hudTemp: document.getElementById("hud-temp"),
     hudScore: document.getElementById("hud-score"),
     btnMenuHome: document.getElementById("btn-menu-home"),
     btnChamber: document.getElementById("btn-chamber"),
@@ -390,6 +392,7 @@
         subtitle: "Chamber I · The First Kiln",
         baseTemp: 998,
         coneLabel: "CONE 06",
+        timeLimit: 120,
         thermalCracksEnabled: false,
         spotlightEnabled: false,
         spawn: { x: 96, y: 468 },
@@ -508,6 +511,7 @@
         subtitle: "Chamber II · The Cracked Chamber",
         baseTemp: 1042,
         coneLabel: "CONE 04",
+        timeLimit: 150,
         thermalCracksEnabled: true,
         spotlightEnabled: false,
         spawn: { x: 88, y: 468 },
@@ -1241,6 +1245,7 @@
     state.parcelSpawnTimer = 0;
     state.contacts = [];
     state.elapsedTime = 0;
+    state.remainingTime = def.timeLimit || 120;
     state.score = 0;
     state.screenShake = 0;
     initVatBubbles();
@@ -1323,13 +1328,47 @@
   function syncUI() {
     if (!state.level) return;
     const collected = state.level.seals.filter((s) => s.collected).length;
+    const c = state.level.upperCistern;
+    const delivered = c ? c.deliveredParcels : 0;
+    const required = c ? c.requiredParcels : 12;
+
     ui.chamberLabel.textContent = state.level.subtitle;
     ui.btnChamber.textContent = `Chamber ${state.level.roman}`;
+    ui.hudDelivery.textContent = `${delivered}/${required}`;
+    ui.hudTime.textContent = `${Math.max(0, Math.ceil(state.remainingTime || 0))}s`;
     ui.hudSeals.textContent = `${collected} / ${state.level.seals.length}`;
-    ui.hudDisplacement.textContent = `${Math.round(state.vat.displacementRatio * 100)}%`;
-    const tempOsc = Math.round(Math.sin(state.globalTime * 0.9) * 2);
-    ui.hudTemp.textContent = `${state.level.baseTemp + tempOsc}°C`;
     ui.hudScore.textContent = String(state.score);
+
+    // Pump rotation direction
+    const p1 = state.level.screwPumps && state.level.screwPumps[0];
+    if (p1 && p1.angularVel > 0.35) {
+      ui.hudPump.textContent = `↻ CW ${p1.speedTier}x`;
+      ui.hudPump.style.color = "#9ef4fa";
+    } else if (p1 && p1.angularVel < -0.35) {
+      ui.hudPump.textContent = `↺ CCW ${p1.speedTier}x`;
+      ui.hudPump.style.color = "#ffb46e";
+    } else {
+      ui.hudPump.textContent = "IDLE";
+      ui.hudPump.style.color = "";
+    }
+
+    // Thermal danger warning status
+    let thermalText = "SAFE";
+    let thermalColor = "#a8f0c8";
+    if (state.level.thermalCracksEnabled && state.level.thermalCrackStates) {
+      const hasActive = state.level.thermalCrackStates.some((tc) => tc.phase === "active");
+      const hasWarn = state.level.thermalCrackStates.some((tc) => tc.phase === "warning");
+      if (hasActive) {
+        thermalText = "DANGER!";
+        thermalColor = "#ff7a4d";
+      } else if (hasWarn) {
+        thermalText = "WARNING";
+        thermalColor = "#ffd275";
+      }
+    }
+    ui.hudThermal.textContent = thermalText;
+    ui.hudThermal.style.color = thermalColor;
+
     ui.btnDebug.setAttribute("aria-pressed", String(state.debugGrid));
 
     const soundOn = audio.enabled;
@@ -1609,6 +1648,7 @@
     }
 
     state.elapsedTime += dt;
+    state.remainingTime = Math.max(0, state.remainingTime - dt);
     state.contacts = [];
     state.screenShake = Math.max(0, state.screenShake - dt * 18);
 
@@ -4001,7 +4041,7 @@
 
     // Update lightweight footer/HUD readouts
     ui.statusCoords.textContent = `X ${Math.round(state.player.x)} · Y ${Math.round(state.player.y)}`;
-    ui.hudDisplacement.textContent = `${Math.round(state.vat.displacementRatio * 100)}%`;
+    syncUI();
 
     requestAnimationFrame(gameLoop);
   }

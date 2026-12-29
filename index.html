@@ -18,20 +18,30 @@
       </div>
 
       <div class="hud-metrics" role="status" aria-live="polite">
-        <div class="metric-chip" title="Glaze Seals Collected">
+        <div class="metric-chip" title="Water Delivery Progress">
+          <span class="metric-icon seal-icon" aria-hidden="true"></span>
+          <span class="metric-label">Delivery</span>
+          <strong id="hud-delivery">0/12</strong>
+        </div>
+        <div class="metric-chip" title="Remaining Firing Time">
+          <span class="metric-icon gauge-icon" aria-hidden="true"></span>
+          <span class="metric-label">Time</span>
+          <strong id="hud-time">120s</strong>
+        </div>
+        <div class="metric-chip" title="Pump Rotation Direction">
+          <span class="metric-icon score-icon" aria-hidden="true"></span>
+          <span class="metric-label">Pump</span>
+          <strong id="hud-pump">IDLE</strong>
+        </div>
+        <div class="metric-chip" title="Thermal Danger Status">
+          <span class="metric-icon temp-icon" aria-hidden="true"></span>
+          <span class="metric-label">Thermal</span>
+          <strong id="hud-thermal">SAFE</strong>
+        </div>
+        <div class="metric-chip" title="Glaze Seals & Score">
           <span class="metric-icon seal-icon" aria-hidden="true"></span>
           <span class="metric-label">Seals</span>
           <strong id="hud-seals">0 / 4</strong>
-        </div>
-        <div class="metric-chip" title="Kiln Displacement Level">
-          <span class="metric-icon gauge-icon" aria-hidden="true"></span>
-          <span class="metric-label">Disp.</span>
-          <strong id="hud-displacement">0%</strong>
-        </div>
-        <div class="metric-chip" title="Kiln Firing Temperature">
-          <span class="metric-icon temp-icon" aria-hidden="true"></span>
-          <span class="metric-label">Kiln</span>
-          <strong id="hud-temp">998°C</strong>
         </div>
         <div class="metric-chip" title="Chamber Score">
           <span class="metric-icon score-icon" aria-hidden="true"></span>
