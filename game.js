@@ -500,11 +500,13 @@
       {
         id: 2,
         roman: "II",
-        name: "The Slip-Glaze Well",
-        subtitle: "Chamber II · The Slip-Glaze Well",
+        name: "The Cracked Chamber",
+        subtitle: "Chamber II · The Cracked Chamber",
         baseTemp: 1042,
         coneLabel: "CONE 04",
-        spawn: { x: 118, y: 352 },
+        thermalCracksEnabled: true,
+        spotlightEnabled: false,
+        spawn: { x: 88, y: 468 },
         glazePalette: {
           surfaceBright: "#a9d4ff",
           surfaceMid: "#3e83d4",
@@ -515,56 +517,114 @@
           glow: "rgba(86, 152, 236, 0.32)",
         },
         vat: {
-          x: 224,
-          y: 448,
-          w: 800,
-          h: 230,
-          baseSurfaceY: 472,
-          maxRise: 56,
-          density: 1.08,
-          numCols: 58,
+          x: 190,
+          y: 540,
+          w: 480,
+          h: 138,
+          baseSurfaceY: 556,
+          maxRise: 44,
+          density: 1.05,
+          numCols: 40,
         },
-        goal: {
-          x: 1118,
+        upperCistern: {
+          x: 960,
           y: 196,
+          w: 176,
+          h: 90,
+          fill: 0,
+          deliveredParcels: 0,
+          requiredParcels: 15,
+        },
+        screwPumps: [
+          {
+            id: "pump1",
+            label: "SCREW-PUMP I",
+            x1: 604,
+            y1: 564,
+            x2: 758,
+            y2: 418,
+            active: false,
+            spin: 0,
+            rate: 0.36,
+            needsTransfer: false,
+          },
+          {
+            id: "pump2",
+            label: "SCREW-PUMP II",
+            x1: 804,
+            y1: 418,
+            x2: 966,
+            y2: 236,
+            active: false,
+            spin: 0,
+            rate: 0.36,
+            needsTransfer: true,
+          },
+        ],
+        thermalCracks: [
+          [
+            { x: 52, y: 120 },
+            { x: 94, y: 162 },
+            { x: 78, y: 214 },
+            { x: 122, y: 256 },
+          ],
+          [
+            { x: 310, y: 74 },
+            { x: 348, y: 118 },
+            { x: 332, y: 164 },
+            { x: 374, y: 204 },
+          ],
+          [
+            { x: 780, y: 552 },
+            { x: 828, y: 588 },
+            { x: 814, y: 632 },
+            { x: 866, y: 668 },
+          ],
+          [
+            { x: 1080, y: 492 },
+            { x: 1126, y: 536 },
+            { x: 1108, y: 588 },
+            { x: 1158, y: 634 },
+          ],
+        ],
+        goal: {
+          x: 1146,
+          y: 168,
           w: 94,
           h: 118,
         },
         updrafts: [
-          { x: 590, y: 205, w: 92, h: 255, strength: 1580 },
+          { x: 380, y: 220, w: 84, h: 240, strength: 1520 },
         ],
         hazards: [
-          { x: 36, y: 660, w: 140, h: 18, type: "ember_grate" },
-          { x: 1080, y: 660, w: 160, h: 18, type: "ember_grate" },
+          { x: 696, y: 660, w: 120, h: 18, type: "ember_grate" },
+          { x: 940, y: 660, w: 140, h: 18, type: "ember_grate" },
         ],
         platforms: [
-          { x: 0, y: 678, w: 1280, h: 42, type: "brick" },
-          { x: 0, y: 424, w: 224, h: 254, type: "brick" },
-          { x: 1024, y: 468, w: 256, h: 210, type: "brick" },
-          // Coping lips
-          { x: 204, y: 422, w: 32, h: 22, type: "rim" },
-          { x: 1012, y: 466, w: 32, h: 22, type: "rim" },
-          // Mid-chamber brass ledges & wooden drying shelves
-          { x: 310, y: 318, w: 156, h: 18, type: "brass", oneWay: true },
-          { x: 760, y: 326, w: 170, h: 18, type: "brass", oneWay: true },
-          { x: 538, y: 218, w: 192, h: 18, type: "shelf", oneWay: true },
-          // Elevated exit arch platform
-          { x: 1044, y: 314, w: 212, h: 26, type: "brick" },
-          // Submerged pillars inside the deep well
-          { x: 396, y: 584, w: 106, h: 94, type: "brick" },
-          { x: 744, y: 602, w: 112, h: 76, type: "brick" },
+          { x: 0, y: 678, w: 1280, h: 42, type: "clay_wall" },
+          { x: 0, y: 0, w: 36, h: 678, type: "clay_wall" },
+          { x: 1244, y: 0, w: 36, h: 678, type: "clay_wall" },
+          { x: 36, y: 540, w: 154, h: 138, type: "clay_wall" },
+          { x: 670, y: 540, w: 574, h: 138, type: "clay_wall" },
+          { x: 174, y: 538, w: 28, h: 20, type: "rim" },
+          { x: 656, y: 538, w: 28, h: 20, type: "rim" },
+          // Multi-elevation platforms
+          { x: 74, y: 446, w: 138, h: 22, type: "stone" },
+          { x: 254, y: 368, w: 146, h: 18, type: "shelf", oneWay: true },
+          { x: 486, y: 432, w: 152, h: 22, type: "stone" },
+          { x: 492, y: 274, w: 156, h: 18, type: "brass", oneWay: true },
+          { x: 716, y: 418, w: 136, h: 24, type: "stone" },
+          { x: 916, y: 286, w: 328, h: 26, type: "stone" },
         ],
         bobbers: [
-          { x: 318, y: 472, w: 66, h: 44, density: 0.45, kind: "jar" },
-          { x: 590, y: 470, w: 96, h: 36, density: 0.38, kind: "raft" },
-          { x: 868, y: 472, w: 58, h: 42, density: 0.50, kind: "jar" },
+          { x: 284, y: 556, w: 62, h: 42, density: 0.46, kind: "jar" },
+          { x: 448, y: 554, w: 88, h: 36, density: 0.40, kind: "raft" },
         ],
         seals: [
-          { id: "c1", x: 388, y: 264, r: 16, collected: false },
-          { id: "c2", x: 448, y: 544, r: 16, collected: false },
-          { id: "c3", x: 634, y: 166, r: 16, collected: false },
-          { id: "c4", x: 800, y: 562, r: 16, collected: false },
-          { id: "c5", x: 846, y: 272, r: 16, collected: false },
+          { id: "c1", x: 142, y: 396, r: 16, collected: false },
+          { id: "c2", x: 326, y: 318, r: 16, collected: false },
+          { id: "c3", x: 570, y: 224, r: 16, collected: false },
+          { id: "c4", x: 784, y: 366, r: 16, collected: false },
         ],
         spyHoles: [
           { x: 205, y: 175, r: 34 },
@@ -572,8 +632,8 @@
           { x: 1045, y: 150, r: 34 },
         ],
         shelfProps: [
-          { x: 36, y: 388, items: ["vase", "teapot", "bowl"] },
-          { x: 1070, y: 432, items: ["amphora", "saggar", "vase"] },
+          { x: 48, y: 332, items: ["vase", "teapot", "bowl"] },
+          { x: 710, y: 224, items: ["amphora", "saggar", "vase"] },
         ],
         lanterns: [
           { x: 268, y: 0, ropeLen: 122 },
@@ -2228,8 +2288,11 @@
     // Layer 1: Cached brick-arch kiln backdrop
     ctx.drawImage(state.backdrop, 0, 0);
 
-    // Layer 2: Breathing kiln spy-holes & hanging lanterns
+    // Layer 2: Breathing kiln spy-holes, thermal cracks & hanging lanterns
     drawSpyHoles();
+    if (state.level.thermalCracksEnabled) {
+      drawThermalCracks();
+    }
     drawKilnPyrometerDial();
     drawHangingLanterns();
 
@@ -2325,6 +2388,35 @@
       ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  function drawThermalCracks() {
+    const cracks = state.level.thermalCracks;
+    if (!cracks || cracks.length === 0) return;
+    const pulse = 0.72 + Math.sin(state.globalTime * 3.4) * 0.28;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const pts of cracks) {
+      if (pts.length < 2) continue;
+      // Outer ember glow
+      ctx.strokeStyle = `rgba(255, 92, 32, ${0.42 * pulse})`;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+
+      // Inner molten core
+      ctx.strokeStyle = `rgba(255, 212, 128, ${0.88 * pulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawKilnPyrometerDial() {
