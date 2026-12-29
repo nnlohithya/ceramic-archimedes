@@ -1912,6 +1912,7 @@
 
         let targetVel = 0;
         let driven = false;
+        sp.directDriven = false;
 
         // 1. Mouse drag on crank wheel (1:1 angular delta)
         if (sp.dragging && input.mouse.leftDown) {
@@ -1922,21 +1923,25 @@
           sp.dragPrevAngle = curAng;
           sp.angularVel = clamp(delta / dt, -14, 14);
           driven = true;
+          sp.directDriven = true;
         } else if (sp.hovered && input.mouse.rightDown) {
           targetVel = -9.5;
           driven = true;
+          sp.directDriven = true;
         }
 
         // 2. Mouse wheel scroll over pump (or while standing near pump)
         if ((sp.hovered || sp.nearPlayer) && input.mouse.wheelDelta !== 0) {
           sp.angularVel = clamp(sp.angularVel - Math.sign(input.mouse.wheelDelta) * 5.2, -13, 13);
           driven = true;
+          sp.directDriven = true;
         }
 
         // 3. Keyboard Q (CCW) / E (CW) when player is near
         if (sp.nearPlayer && (kbCW || kbCCW)) {
           targetVel = (kbCW ? 1 : 0) * 9.5 - (kbCCW ? 1 : 0) * 9.5;
           driven = true;
+          sp.directDriven = true;
         }
 
         if (driven && !sp.dragging && targetVel !== 0) {
@@ -1952,6 +1957,14 @@
 
       const p1 = lvl.screwPumps[0];
       const p2 = lvl.screwPumps[1];
+
+      // Mechanical shaft coupling: rotating Node 1 (p1) drives connected Node 2 (p2)
+      if (p1 && p2 && !p2.directDriven && Math.abs(p1.angularVel) > 0.1) {
+        p2.angularVel = lerp(p2.angularVel, p1.angularVel * 0.94, 1 - Math.exp(-10 * dt));
+        p2.spin += p2.angularVel * dt;
+        p2.active = Math.abs(p2.angularVel) > 0.35;
+      }
+
       if (p1 && Math.abs(p1.angularVel) > 0.35) {
         const flow = (p1.angularVel / 9.5) * p1.rate * dt;
         lvl.transferFill = clamp(lvl.transferFill + flow, 0, 1);
@@ -2492,11 +2505,12 @@
     const pcx = p.x + p.w * 0.5;
     const pcy = p.y + p.h * 0.5;
 
-    // Connecting brass transfer trough between Pump I and Pump II
+    // Mechanical drive shaft + water transfer trough connecting Node 1 and Node 2
     if (pumps.length >= 2) {
       const a = pumps[0];
       const b = pumps[1];
       ctx.save();
+      // Water transfer trough
       ctx.strokeStyle = state.level.transferFill > 0.12 ? pal.surfaceBright : "#7a532d";
       ctx.lineWidth = 8;
       ctx.lineCap = "round";
@@ -2504,6 +2518,36 @@
       ctx.moveTo(a.x2, a.y2);
       ctx.lineTo(b.x1, b.y1);
       ctx.stroke();
+
+      // Mechanical drive shaft coupling Node 1 -> Node 2
+      const syOff = -14;
+      ctx.strokeStyle = "#d9a15b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(a.x2, a.y2 + syOff);
+      ctx.lineTo(b.x1, b.y1 + syOff);
+      ctx.stroke();
+
+      // Rotating bevel-gear couplers at shaft ends
+      for (const gx of [a.x2, b.x1]) {
+        const gy = (gx === a.x2 ? a.y2 : b.y1) + syOff;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(a.spin * 0.8);
+        ctx.fillStyle = "#b87e3c";
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f4d299";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.moveTo(0, -6);
+        ctx.lineTo(0, 6);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
