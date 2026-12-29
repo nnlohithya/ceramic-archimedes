@@ -562,30 +562,58 @@
           },
         ],
         thermalCracks: [
-          [
-            { x: 52, y: 120 },
-            { x: 94, y: 162 },
-            { x: 78, y: 214 },
-            { x: 122, y: 256 },
-          ],
-          [
-            { x: 310, y: 74 },
-            { x: 348, y: 118 },
-            { x: 332, y: 164 },
-            { x: 374, y: 204 },
-          ],
-          [
-            { x: 780, y: 552 },
-            { x: 828, y: 588 },
-            { x: 814, y: 632 },
-            { x: 866, y: 668 },
-          ],
-          [
-            { x: 1080, y: 492 },
-            { x: 1126, y: 536 },
-            { x: 1108, y: 588 },
-            { x: 1158, y: 634 },
-          ],
+          {
+            pattern: "linear",
+            speed: 0.48,
+            warnDuration: 1.6,
+            activeDuration: 3.0,
+            dormantDuration: 2.2,
+            pts: [
+              { x: 52, y: 120 },
+              { x: 94, y: 162 },
+              { x: 78, y: 214 },
+              { x: 122, y: 256 },
+            ],
+          },
+          {
+            pattern: "pingpong",
+            speed: 0.72,
+            warnDuration: 1.6,
+            activeDuration: 3.2,
+            dormantDuration: 2.0,
+            pts: [
+              { x: 310, y: 74 },
+              { x: 348, y: 118 },
+              { x: 332, y: 164 },
+              { x: 374, y: 204 },
+            ],
+          },
+          {
+            pattern: "pulse_sweep",
+            speed: 0.92,
+            warnDuration: 1.8,
+            activeDuration: 2.8,
+            dormantDuration: 2.4,
+            pts: [
+              { x: 780, y: 552 },
+              { x: 828, y: 588 },
+              { x: 814, y: 632 },
+              { x: 866, y: 668 },
+            ],
+          },
+          {
+            pattern: "pingpong",
+            speed: 0.58,
+            warnDuration: 1.6,
+            activeDuration: 3.0,
+            dormantDuration: 2.2,
+            pts: [
+              { x: 1080, y: 492 },
+              { x: 1126, y: 536 },
+              { x: 1108, y: 588 },
+              { x: 1158, y: 634 },
+            ],
+          },
         ],
         goal: {
           x: 1146,
@@ -1168,11 +1196,17 @@
         : [],
       thermalCrackStates:
         def.thermalCracksEnabled && def.thermalCracks
-          ? def.thermalCracks.map((pts, idx) => ({
-              pts,
+          ? def.thermalCracks.map((cfg, idx) => ({
+              pts: cfg.pts,
+              pattern: cfg.pattern || "linear",
+              speed: cfg.speed || 0.65,
+              warnDuration: cfg.warnDuration || 1.6,
+              activeDuration: cfg.activeDuration || 3.0,
+              dormantDuration: cfg.dormantDuration || 2.2,
               phase: idx % 2 === 0 ? "warning" : "dormant",
-              timer: idx % 2 === 0 ? 1.4 : 1.2 + idx * 0.6,
+              timer: idx % 2 === 0 ? (cfg.warnDuration || 1.6) : 1.0 + idx * 0.55,
               progress: 0,
+              dir: 1,
             }))
           : [],
       upperCistern: def.upperCistern
@@ -1839,7 +1873,7 @@
       }
     }
 
-    // Phase 10: Thermal crack system (warning -> moving active crack -> dormant)
+    // Phase 10 & 12: Thermal crack system (predictable warning -> pattern movement -> dormant)
     if (lvl.thermalCracksEnabled && lvl.thermalCrackStates) {
       const pcxCrack = p.x + p.w * 0.5;
       const pcyCrack = p.y + p.h * 0.5;
@@ -1847,27 +1881,34 @@
         tc.timer -= dt;
         if (tc.phase === "dormant" && tc.timer <= 0) {
           tc.phase = "warning";
-          tc.timer = 1.4;
+          tc.timer = tc.warnDuration;
           tc.progress = 0;
+          tc.dir = 1;
         } else if (tc.phase === "warning" && tc.timer <= 0) {
           tc.phase = "active";
-          tc.timer = 3.2;
+          tc.timer = tc.activeDuration;
           tc.progress = 0;
+          tc.dir = 1;
         } else if (tc.phase === "active") {
-          tc.progress = Math.min(1, tc.progress + dt * 0.65);
+          if (tc.pattern === "pingpong") {
+            tc.progress += dt * tc.speed * tc.dir;
+            if (tc.progress >= 1) {
+              tc.progress = 1;
+              tc.dir = -1;
+            } else if (tc.progress <= 0.15) {
+              tc.progress = 0.15;
+              tc.dir = 1;
+            }
+          } else {
+            tc.progress = Math.min(1, tc.progress + dt * tc.speed);
+          }
           // Check player collision against active crack segments
           const maxSeg = Math.max(1, Math.floor(tc.progress * (tc.pts.length - 1)));
           let hit = false;
           for (let i = 0; i < maxSeg; i++) {
             const a = tc.pts[i];
             const b = tc.pts[i + 1];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const lenSq = dx * dx + dy * dy || 1;
-            const proj = clamp(((pcxCrack - a.x) * dx + (pcyCrack - a.y) * dy) / lenSq, 0, 1);
-            const cx = a.x + proj * dx;
-            const cy = a.y + proj * dy;
-            if (Math.hypot(pcxCrack - cx, pcyCrack - cy) < 22) {
+            if (Collisions.pointToSegmentDist(pcxCrack, pcyCrack, a.x, a.y, b.x, b.y) < 22) {
               hit = true;
               break;
             }
@@ -1882,7 +1923,7 @@
           }
           if (tc.timer <= 0) {
             tc.phase = "dormant";
-            tc.timer = 1.8;
+            tc.timer = tc.dormantDuration;
             tc.progress = 0;
           }
         }
