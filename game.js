@@ -743,10 +743,10 @@
           {
             id: "pump1",
             label: "SCREW-PUMP I",
-            x1: 596,
+            x1: 540,
             y1: 564,
-            x2: 752,
-            y2: 404,
+            x2: 660,
+            y2: 432,
             active: false,
             spin: 0,
             rate: 0.36,
@@ -755,8 +755,20 @@
           {
             id: "pump2",
             label: "SCREW-PUMP II",
-            x1: 798,
-            y1: 404,
+            x1: 696,
+            y1: 432,
+            x2: 816,
+            y2: 320,
+            active: false,
+            spin: 0,
+            rate: 0.36,
+            needsTransfer: true,
+          },
+          {
+            id: "pump3",
+            label: "SCREW-PUMP III",
+            x1: 852,
+            y1: 320,
             x2: 968,
             y2: 214,
             active: false,
@@ -2437,22 +2449,26 @@
       }
 
       const p1 = lvl.screwPumps[0];
-      const p2 = lvl.screwPumps[1];
+      const lastPump = lvl.screwPumps[lvl.screwPumps.length - 1];
 
-      // Synchronized movement between connected nodes via mechanical shaft
-      if (p1 && p2 && !p2.directDriven) {
-        p2.speedTier = p1.speedTier;
-        p2.angularVel = lerp(p2.angularVel, p1.angularVel, 1 - Math.exp(-16 * dt));
-        p2.spin = lerp(p2.spin, p1.spin, 1 - Math.exp(-14 * dt));
-        p2.active = Math.abs(p2.angularVel) > 0.35;
+      // Mechanical shaft coupling across all connected nodes (independent override preserved)
+      for (let i = 1; i < lvl.screwPumps.length; i++) {
+        const prev = lvl.screwPumps[i - 1];
+        const curr = lvl.screwPumps[i];
+        if (!curr.directDriven && Math.abs(prev.angularVel) > 0.1) {
+          curr.speedTier = prev.speedTier;
+          curr.angularVel = lerp(curr.angularVel, prev.angularVel * 0.9, 1 - Math.exp(-12 * dt));
+          curr.spin += curr.angularVel * dt;
+          curr.active = Math.abs(curr.angularVel) > 0.35;
+        }
       }
 
       if (p1 && Math.abs(p1.angularVel) > 0.35) {
         const flow = (p1.angularVel / 9.5) * p1.rate * dt;
         lvl.transferFill = clamp(lvl.transferFill + flow, 0, 1);
       }
-      if (p2 && Math.abs(p2.angularVel) > 0.35 && lvl.upperCistern) {
-        const flow = (p2.angularVel / 9.5) * p2.rate * dt;
+      if (lastPump && Math.abs(lastPump.angularVel) > 0.35 && lvl.upperCistern) {
+        const flow = (lastPump.angularVel / 9.5) * lastPump.rate * dt;
         if (flow < 0) {
           lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow * 0.4, 0, 1);
           lvl.upperCistern.deliveredParcels = Math.floor(
@@ -2461,13 +2477,14 @@
         }
       }
 
-      // Phase 6: Animated water parcels entering from lower water source -> screw assembly -> upper cistern
+      // Phase 6 & 21: Animated water parcels through N-node screw assembly -> upper cistern
       if (p1 && p1.angularVel > 0.35) {
         state.parcelSpawnTimer -= dt * (p1.angularVel / 9.5);
-        if (state.parcelSpawnTimer <= 0 && state.waterParcels.length < 18) {
+        if (state.parcelSpawnTimer <= 0 && state.waterParcels.length < 20) {
           state.parcelSpawnTimer = 0.32;
           state.waterParcels.push({
-            stage: "pump1",
+            nodeIdx: 0,
+            inTrough: false,
             t: 0,
             x: p1.x1,
             y: p1.y1,
@@ -2480,78 +2497,81 @@
 
       for (let i = state.waterParcels.length - 1; i >= 0; i--) {
         const wp = state.waterParcels[i];
+        if (wp.nodeIdx === undefined) wp.nodeIdx = 0;
         wp.trail.push({ x: wp.x, y: wp.y });
         if (wp.trail.length > 6) wp.trail.shift();
 
-        if (wp.stage === "pump1" && p1) {
-          wp.t += (p1.angularVel / 9.5) * 0.72 * dt;
+        const currPump = lvl.screwPumps[wp.nodeIdx];
+        const nextPump = lvl.screwPumps[wp.nodeIdx + 1];
+
+        if (!wp.inTrough && currPump) {
+          wp.t += (currPump.angularVel / 9.5) * 0.78 * dt;
           if (wp.t < 0) {
-            vat.splashAt(p1.x1, 70, 2);
-            state.waterParcels.splice(i, 1);
-            continue;
+            if (wp.nodeIdx === 0) {
+              vat.splashAt(currPump.x1, 70, 2);
+              state.waterParcels.splice(i, 1);
+              continue;
+            } else {
+              wp.nodeIdx--;
+              wp.inTrough = true;
+              wp.t = 0.98;
+            }
+          } else if (wp.t >= 1) {
+            if (nextPump) {
+              wp.inTrough = true;
+              wp.t = 0;
+            } else {
+              // Collision with Upper Cistern!
+              if (lvl.upperCistern) {
+                const c = lvl.upperCistern;
+                c.deliveredParcels = Math.min(c.requiredParcels, c.deliveredParcels + 1);
+                c.fill = clamp(c.deliveredParcels / c.requiredParcels, 0, 1);
+                state.score += 40;
+                audio.sealCollect(Math.min(6, c.deliveredParcels));
+                const surfY = c.y + c.h - 4 - (c.h - 8) * c.fill;
+                spawnParticles(wp.x, surfY, 8, {
+                  color: lvl.glazePalette.droplet,
+                  speedMin: 40,
+                  speedMax: 140,
+                  angleSpread: Math.PI * 0.85,
+                });
+                spawnFloatingText(wp.x, surfY - 12, `${c.deliveredParcels}/${c.requiredParcels}`, "#9ef4fa");
+                syncUI();
+
+                if (c.deliveredParcels >= c.requiredParcels) {
+                  state.score += 300;
+                  audio.complete();
+                  spawnParticles(c.x + c.w * 0.5, c.y + c.h * 0.5, 28, {
+                    color: "#ffd68a",
+                    speedMin: 80,
+                    speedMax: 290,
+                    angleSpread: Math.PI * 2,
+                    gravity: 110,
+                  });
+                  setMode("level_complete");
+                  syncUI();
+                }
+              }
+              state.waterParcels.splice(i, 1);
+              continue;
+            }
           }
-          if (wp.t >= 1) {
-            wp.stage = "trough";
-            wp.t = 0;
-          }
-          const wobble = Math.sin(wp.t * 14 + p1.spin) * 4;
-          wp.x = lerp(p1.x1, p1.x2, wp.t);
-          wp.y = lerp(p1.y1, p1.y2, wp.t) + wobble;
-        } else if (wp.stage === "trough" && p1 && p2) {
-          const vel = Math.abs(p1.angularVel) > 0.35 ? p1.angularVel : p2.angularVel;
+          const wobble = Math.sin(wp.t * 14 + currPump.spin) * 4;
+          wp.x = lerp(currPump.x1, currPump.x2, clamp(wp.t, 0, 1));
+          wp.y = lerp(currPump.y1, currPump.y2, clamp(wp.t, 0, 1)) + wobble;
+        } else if (wp.inTrough && currPump && nextPump) {
+          const vel = Math.abs(currPump.angularVel) > 0.35 ? currPump.angularVel : nextPump.angularVel;
           wp.t += (vel / 9.5) * 1.45 * dt;
           if (wp.t < 0) {
-            wp.stage = "pump1";
+            wp.inTrough = false;
             wp.t = 0.98;
           } else if (wp.t >= 1) {
-            wp.stage = "pump2";
+            wp.nodeIdx++;
+            wp.inTrough = false;
             wp.t = 0;
           }
-          wp.x = lerp(p1.x2, p2.x1, clamp(wp.t, 0, 1));
-          wp.y = lerp(p1.y2, p2.y1, clamp(wp.t, 0, 1));
-        } else if (wp.stage === "pump2" && p2) {
-          wp.t += (p2.angularVel / 9.5) * 0.72 * dt;
-          if (wp.t < 0) {
-            wp.stage = "trough";
-            wp.t = 0.98;
-          } else if (wp.t >= 1) {
-            // Collision with Upper Cistern!
-            if (lvl.upperCistern) {
-              const c = lvl.upperCistern;
-              c.deliveredParcels = Math.min(c.requiredParcels, c.deliveredParcels + 1);
-              c.fill = clamp(c.deliveredParcels / c.requiredParcels, 0, 1);
-              state.score += 40;
-              audio.sealCollect(Math.min(6, c.deliveredParcels));
-              const surfY = c.y + c.h - 4 - (c.h - 8) * c.fill;
-              spawnParticles(wp.x, surfY, 8, {
-                color: lvl.glazePalette.droplet,
-                speedMin: 40,
-                speedMax: 140,
-                angleSpread: Math.PI * 0.85,
-              });
-              spawnFloatingText(wp.x, surfY - 12, `${c.deliveredParcels}/${c.requiredParcels}`, "#9ef4fa");
-              syncUI();
-
-              if (c.deliveredParcels >= c.requiredParcels) {
-                state.score += 300;
-                audio.complete();
-                spawnParticles(c.x + c.w * 0.5, c.y + c.h * 0.5, 28, {
-                  color: "#ffd68a",
-                  speedMin: 80,
-                  speedMax: 290,
-                  angleSpread: Math.PI * 2,
-                  gravity: 110,
-                });
-                setMode("level_complete");
-                syncUI();
-              }
-            }
-            state.waterParcels.splice(i, 1);
-            continue;
-          }
-          const wobble = Math.sin(wp.t * 14 + p2.spin) * 4;
-          wp.x = lerp(p2.x1, p2.x2, wp.t);
-          wp.y = lerp(p2.y1, p2.y2, wp.t) + wobble;
+          wp.x = lerp(currPump.x2, nextPump.x1, clamp(wp.t, 0, 1));
+          wp.y = lerp(currPump.y2, nextPump.y1, clamp(wp.t, 0, 1));
         }
 
         // Collision detection: parcel vs player vessel
@@ -3242,10 +3262,10 @@
     const pcx = p.x + p.w * 0.5;
     const pcy = p.y + p.h * 0.5;
 
-    // Mechanical drive shaft + water transfer trough connecting Node 1 and Node 2
-    if (pumps.length >= 2) {
-      const a = pumps[0];
-      const b = pumps[1];
+    // Mechanical drive shafts + water transfer troughs connecting all adjacent nodes
+    for (let idx = 0; idx < pumps.length - 1; idx++) {
+      const a = pumps[idx];
+      const b = pumps[idx + 1];
       ctx.save();
       // Water transfer trough
       ctx.strokeStyle = state.level.transferFill > 0.12 ? pal.surfaceBright : "#7a532d";
@@ -3256,7 +3276,7 @@
       ctx.lineTo(b.x1, b.y1);
       ctx.stroke();
 
-      // Mechanical drive shaft coupling Node 1 -> Node 2
+      // Mechanical drive shaft coupling Node i -> Node i+1
       const syOff = -14;
       ctx.strokeStyle = "#d9a15b";
       ctx.lineWidth = 4;
