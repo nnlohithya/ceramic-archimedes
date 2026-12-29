@@ -113,7 +113,7 @@
         this.ctx = new AudioCtx();
       }
       if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
+        this.ctx.resume().catch(() => { });
       }
     }
 
@@ -1284,14 +1284,14 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
-    } catch (_) {}
+    } catch (_) { }
     return { bestScores: {}, cleared: {} };
   }
 
   function saveProgress() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
-    } catch (_) {}
+    } catch (_) { }
   }
 
   const state = {
@@ -1403,30 +1403,30 @@
       bobbers: def.bobbers.map((b) => ({ ...b })),
       screwPumps: def.screwPumps
         ? def.screwPumps.map((sp) => ({
-            ...sp,
-            angularVel: 0,
-            speedTier: 2,
-            lastTickStep: 0,
-            dragging: false,
-            dragPrevAngle: 0,
-            hovered: false,
-            nearPlayer: false,
-          }))
+          ...sp,
+          angularVel: 0,
+          speedTier: 2,
+          lastTickStep: 0,
+          dragging: false,
+          dragPrevAngle: 0,
+          hovered: false,
+          nearPlayer: false,
+        }))
         : [],
       thermalCrackStates:
         def.thermalCracksEnabled && def.thermalCracks
           ? def.thermalCracks.map((cfg, idx) => ({
-              pts: cfg.pts,
-              pattern: cfg.pattern || "linear",
-              speed: cfg.speed || 0.65,
-              warnDuration: cfg.warnDuration || 1.6,
-              activeDuration: cfg.activeDuration || 3.0,
-              dormantDuration: cfg.dormantDuration || 2.2,
-              phase: idx % 2 === 0 ? "warning" : "dormant",
-              timer: idx % 2 === 0 ? (cfg.warnDuration || 1.6) : 1.0 + idx * 0.55,
-              progress: 0,
-              dir: 1,
-            }))
+            pts: cfg.pts,
+            pattern: cfg.pattern || "linear",
+            speed: cfg.speed || 0.65,
+            warnDuration: cfg.warnDuration || 1.6,
+            activeDuration: cfg.activeDuration || 3.0,
+            dormantDuration: cfg.dormantDuration || 2.2,
+            phase: idx % 2 === 0 ? "warning" : "dormant",
+            timer: idx % 2 === 0 ? (cfg.warnDuration || 1.6) : 1.0 + idx * 0.55,
+            progress: 0,
+            dir: 1,
+          }))
           : [],
       upperCistern: def.upperCistern
         ? { ...def.upperCistern, fill: 0, deliveredParcels: 0 }
@@ -4075,23 +4075,35 @@
     const required = c.requiredParcels;
     const inTransit = state.waterParcels ? state.waterParcels.length : 0;
     const lost = state.level.evaporatedParcels || 0;
+    const pumps = state.level.screwPumps || [];
+    const allPumpsActive = pumps.length > 0 && pumps.every((sp) => sp.angularVel > 0.35);
 
     ctx.save();
     ctx.fillStyle = "rgba(18, 11, 8, 0.86)";
-    roundRectPath(ctx, 48, 18, 470, 88, 10);
+    roundRectPath(ctx, 48, 18, 490, 88, 10);
     ctx.fill();
-    ctx.strokeStyle = "rgba(169, 212, 255, 0.52)";
+    ctx.strokeStyle = allPumpsActive ? "rgba(158, 251, 224, 0.72)" : "rgba(169, 212, 255, 0.52)";
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.textAlign = "left";
     ctx.font = "bold 11px Consolas, monospace";
-    ctx.fillStyle = "#a9d4ff";
-    ctx.fillText(`OBJECTIVE: Transport ${required} Water Parcels (Avoid Thermal Cracks!)`, 64, 40);
+    ctx.fillStyle = state.level.id === 3 ? "#9efbe0" : "#a9d4ff";
+    ctx.fillText(
+      state.level.id === 3
+        ? `FINAL CHALLENGE: Transport ${required} Parcels (3-Node Sync + Spotlight)`
+        : `OBJECTIVE: Transport ${required} Water Parcels (Avoid Thermal Cracks!)`,
+      64,
+      40
+    );
 
     ctx.font = "11px Consolas, monospace";
     ctx.fillStyle = "#f2cf94";
-    ctx.fillText(`DELIVERED: ${delivered}/${required}   IN TRANSIT: ${inTransit}   LOST: ${lost}`, 64, 62);
+    ctx.fillText(
+      `DELIVERED: ${delivered}/${required}   TRANSIT: ${inTransit}   LOST: ${lost}   SYNC: ${allPumpsActive ? "ON" : "IDLE"}`,
+      64,
+      62
+    );
 
     // Real-time cistern progress bar
     const bx = 64;
