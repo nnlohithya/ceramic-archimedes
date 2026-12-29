@@ -520,7 +520,15 @@
         coneLabel: "CONE 04",
         timeLimit: 150,
         thermalCracksEnabled: true,
-        spotlightEnabled: false,
+        spotlightEnabled: true,
+        spotlight: {
+          x: 640,
+          y: 66,
+          angle: Math.PI * 0.5,
+          speed: 0.52,
+          spread: 0.42,
+          range: 1050,
+        },
         spawn: { x: 88, y: 468 },
         glazePalette: {
           surfaceBright: "#a9d4ff",
@@ -693,7 +701,15 @@
         coneLabel: "CONE 02",
         timeLimit: 180,
         thermalCracksEnabled: true,
-        spotlightEnabled: false,
+        spotlightEnabled: true,
+        spotlight: {
+          x: 640,
+          y: 66,
+          angle: Math.PI * 0.5,
+          speed: 0.52,
+          spread: 0.42,
+          range: 1050,
+        },
         spawn: { x: 84, y: 468 },
         glazePalette: {
           surfaceBright: "#9efbe0",
@@ -1390,6 +1406,7 @@
       upperCistern: def.upperCistern
         ? { ...def.upperCistern, fill: 0, deliveredParcels: 0 }
         : null,
+      spotlight: def.spotlight ? { ...def.spotlight } : null,
       evaporatedParcels: 0,
       transferFill: 0,
     };
@@ -1823,6 +1840,10 @@
     updateAmbientEmbers(dt);
     updateVatBubbles(dt);
     state.vat.step(dt);
+
+    if (state.level.spotlightEnabled && state.level.spotlight) {
+      state.level.spotlight.angle += state.level.spotlight.speed * dt;
+    }
 
     if (state.mode === "title") {
       updateMenuAtmosphere(dt);
@@ -2775,8 +2796,11 @@
     drawAmbientEmbers();
     drawFloatingTexts();
 
-    // Layer 10: Warm vignette framing & Level 1/2 objective HUDs
+    // Layer 10: Warm vignette framing, rotating spotlight cone & Level 1/2/3 HUDs
     drawKilnVignette();
+    if (state.level.spotlightEnabled && state.level.spotlight) {
+      drawSpotlightMask();
+    }
     if (state.mode === "playing" && !state.debugGrid) {
       if (state.level.id === 1) drawLevel1Tutorial();
       else if (state.level.id >= 2) drawLevel2ObjectiveHUD();
@@ -4056,6 +4080,40 @@
 
     ctx.fillStyle = "#e8f4ff";
     ctx.fillText(`${Math.round(c.fill * 100)}%`, bx + bw + 12, by + 10);
+    ctx.restore();
+  }
+
+  function drawSpotlightMask() {
+    const sp = state.level.spotlight;
+    if (!sp) return;
+
+    ctx.save();
+    // Darken areas outside the rotating spotlight cone using even-odd fill rule
+    ctx.beginPath();
+    ctx.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.moveTo(sp.x, sp.y);
+    ctx.arc(sp.x, sp.y, sp.range, sp.angle - sp.spread, sp.angle + sp.spread, false);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(7, 4, 3, 0.86)";
+    ctx.fill("evenodd");
+
+    // Soft warm lantern cone beam inside the spotlight
+    const beam = ctx.createRadialGradient(sp.x, sp.y, 14, sp.x, sp.y, sp.range * 0.85);
+    beam.addColorStop(0, "rgba(255, 224, 158, 0.22)");
+    beam.addColorStop(0.6, "rgba(255, 178, 96, 0.08)");
+    beam.addColorStop(1, "rgba(255, 178, 96, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(sp.x, sp.y);
+    ctx.arc(sp.x, sp.y, sp.range, sp.angle - sp.spread, sp.angle + sp.spread, false);
+    ctx.closePath();
+    ctx.fill();
+
+    // Light source brass housing
+    ctx.fillStyle = "#f2cf94";
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, 9, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
