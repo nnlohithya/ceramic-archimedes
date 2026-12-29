@@ -805,6 +805,19 @@
               { x: 1166, y: 626 },
             ],
           },
+          {
+            pattern: "pingpong",
+            speed: 0.78,
+            warnDuration: 1.7,
+            activeDuration: 2.9,
+            dormantDuration: 2.2,
+            pts: [
+              { x: 750, y: 230 },
+              { x: 808, y: 266 },
+              { x: 788, y: 318 },
+              { x: 846, y: 356 },
+            ],
+          },
         ],
         goal: {
           x: 1152,
@@ -4156,6 +4169,13 @@
       ctx.beginPath();
       ctx.arc(tc.pts[0].x, tc.pts[0].y, 12, 0, Math.PI * 2);
       ctx.stroke();
+
+      if (vis > 0.45) {
+        ctx.font = "bold 10px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = tc.phase === "warning" ? "#ffd275" : "#ff8844";
+        ctx.fillText(tc.phase === "warning" ? "⚠ CRACK" : "🔥 ACTIVE", tc.pts[0].x, tc.pts[0].y - 16);
+      }
     }
 
     // Light source brass housing
