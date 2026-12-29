@@ -46,17 +46,35 @@
     hudDisplacement: document.getElementById("hud-displacement"),
     hudTemp: document.getElementById("hud-temp"),
     hudScore: document.getElementById("hud-score"),
+    btnMenuHome: document.getElementById("btn-menu-home"),
     btnChamber: document.getElementById("btn-chamber"),
     btnDebug: document.getElementById("btn-debug"),
     btnAudio: document.getElementById("btn-audio"),
     btnReset: document.getElementById("btn-reset"),
     btnPause: document.getElementById("btn-pause"),
     btnPlay: document.getElementById("btn-play"),
+    btnOpenLevels: document.getElementById("btn-open-levels"),
+    btnOpenInstructions: document.getElementById("btn-open-instructions"),
+    btnMenuSound: document.getElementById("btn-menu-sound"),
+    labelMenuSound: document.getElementById("label-menu-sound"),
+    iconSoundOn: document.getElementById("icon-sound-on"),
+    iconSoundOff: document.getElementById("icon-sound-off"),
+    btnMenuRestart: document.getElementById("btn-menu-restart"),
+    menuSelectedPill: document.getElementById("menu-selected-pill"),
     btnTitleDebug: document.getElementById("btn-title-debug"),
+    btnLevelsBack: document.getElementById("btn-levels-back"),
+    btnLevelsPlay: document.getElementById("btn-levels-play"),
+    btnInstructionsBack: document.getElementById("btn-instructions-back"),
+    btnInstructionsPlay: document.getElementById("btn-instructions-play"),
     btnResume: document.getElementById("btn-resume"),
+    btnPauseLevels: document.getElementById("btn-pause-levels"),
+    btnPauseInstructions: document.getElementById("btn-pause-instructions"),
+    btnPauseSound: document.getElementById("btn-pause-sound"),
     btnPauseReset: document.getElementById("btn-pause-reset"),
+    btnPauseMenu: document.getElementById("btn-pause-menu"),
     btnNext: document.getElementById("btn-next"),
     btnReplay: document.getElementById("btn-replay"),
+    btnCompleteMenu: document.getElementById("btn-complete-menu"),
     overlayTitle: document.getElementById("overlay-title"),
     overlayPause: document.getElementById("overlay-pause"),
     overlayComplete: document.getElementById("overlay-complete"),
@@ -179,6 +197,15 @@
 
     bump() {
       this.playTone({ freq: 145, endFreq: 75, duration: 0.14, type: "sawtooth", gain: 0.04 });
+    }
+
+    uiClick() {
+      this.playTone({ freq: 520, endFreq: 680, duration: 0.055, type: "triangle", gain: 0.045 });
+    }
+
+    startChime() {
+      this.playTone({ freq: 392.0, duration: 0.24, type: "sine", gain: 0.065 });
+      this.playTone({ freq: 587.33, duration: 0.30, type: "triangle", gain: 0.045, delay: 0.06 });
     }
   }
 
@@ -892,8 +919,25 @@
   const levels = createLevelDefinitions();
   const input = new InputManager(canvas);
 
+  const STORAGE_KEY = "kiln_glaze_archimedes_progress_v1";
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return { bestScores: {}, cleared: {} };
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
+    } catch (_) {}
+  }
+
   const state = {
     mode: "title", // 'title' | 'playing' | 'paused' | 'level_complete'
+    menuView: "home", // 'home' | 'levels' | 'instructions'
     levelIndex: 0,
     level: null,
     vat: null,
@@ -908,13 +952,17 @@
     accumulator: 0,
     lastFrameTime: 0,
     screenShake: 0,
+    menuDripTimer: 0.6,
     contacts: [],
     beads: [],
     particles: [],
     floatingTexts: [],
     bobbers: [],
     embers: [],
+    vatBubbles: [],
+    ambientDrops: [],
     player: null,
+    progress: loadProgress(),
   };
 
   function createPlayerState(spawn) {
@@ -966,6 +1014,23 @@
     });
   }
 
+  function initVatBubbles() {
+    if (!state.vat) return;
+    const vat = state.vat;
+    state.vatBubbles = Array.from({ length: 22 }, (_, i) => {
+      const r = seededRandom(700 + i * 19 + state.levelIndex * 53);
+      return {
+        x: vat.x + 18 + r() * (vat.w - 36),
+        y: vat.baseSurfaceY + 12 + r() * (vat.h - 28),
+        r: 2 + r() * 4.5,
+        speedY: 18 + r() * 34,
+        wobble: 4 + r() * 8,
+        phase: r() * Math.PI * 2,
+        alpha: 0.22 + r() * 0.42,
+      };
+    });
+  }
+
   function loadLevel(index, keepMode = true) {
     state.levelIndex = ((index % levels.length) + levels.length) % levels.length;
     const def = levels[state.levelIndex];
@@ -991,10 +1056,12 @@
     state.beads = [];
     state.particles = [];
     state.floatingTexts = [];
+    state.ambientDrops = [];
     state.contacts = [];
     state.elapsedTime = 0;
     state.score = 0;
     state.screenShake = 0;
+    initVatBubbles();
 
     if (!keepMode) {
       state.mode = "playing";
@@ -1002,8 +1069,43 @@
     syncUI();
   }
 
+  function setMenuView(viewName) {
+    state.menuView = viewName;
+    ui.overlayTitle.setAttribute("data-menu-view", viewName);
+    const views = ui.overlayTitle.querySelectorAll(".menu-view");
+    views.forEach((el) => {
+      const isMatch = el.getAttribute("data-view") === viewName;
+      el.classList.toggle("active", isMatch);
+      el.setAttribute("aria-hidden", String(!isMatch));
+    });
+    refreshLevelCards();
+  }
+
+  function refreshLevelCards() {
+    const cards = ui.overlayTitle.querySelectorAll(".level-card");
+    cards.forEach((card) => {
+      const idx = Number(card.getAttribute("data-level-index"));
+      card.classList.toggle("selected", idx === state.levelIndex);
+      const badgeEl = document.getElementById(`badge-level-${idx}`);
+      const bestEl = document.getElementById(`best-level-${idx}`);
+      const cleared = Boolean(state.progress.cleared[idx]);
+      const best = state.progress.bestScores[idx];
+      if (badgeEl) {
+        badgeEl.textContent = cleared ? "CLEARED" : idx === state.levelIndex ? "ACTIVE" : "READY";
+        badgeEl.classList.toggle("cleared", cleared);
+      }
+      if (bestEl) {
+        bestEl.textContent = typeof best === "number" ? `BEST ${best}` : "BEST —";
+      }
+    });
+    if (ui.menuSelectedPill && state.level) {
+      ui.menuSelectedPill.textContent = `Active: ${state.level.subtitle}`;
+    }
+  }
+
   function setMode(newMode) {
     state.mode = newMode;
+    document.body.classList.toggle("in-menu", newMode === "title");
     ui.overlayTitle.classList.toggle("visible", newMode === "title");
     ui.overlayPause.classList.toggle("visible", newMode === "paused");
     ui.overlayComplete.classList.toggle("visible", newMode === "level_complete");
@@ -1011,8 +1113,20 @@
     ui.btnPause.textContent = newMode === "paused" ? "Resume" : "Pause";
     ui.statusState.textContent = `STATE: ${newMode.toUpperCase()}`;
 
+    if (newMode === "title") {
+      refreshLevelCards();
+    }
+
     if (newMode === "level_complete") {
       const collected = state.level.seals.filter((s) => s.collected).length;
+      state.progress.cleared[state.levelIndex] = true;
+      const prevBest = state.progress.bestScores[state.levelIndex] || 0;
+      if (state.score > prevBest) {
+        state.progress.bestScores[state.levelIndex] = state.score;
+      }
+      saveProgress();
+      refreshLevelCards();
+
       ui.statTime.textContent = `${state.elapsedTime.toFixed(1)}s`;
       ui.statSeals.textContent = `${collected} / ${state.level.seals.length}`;
       ui.statScore.textContent = String(state.score);
@@ -1035,9 +1149,22 @@
     ui.hudTemp.textContent = `${state.level.baseTemp + tempOsc}°C`;
     ui.hudScore.textContent = String(state.score);
     ui.btnDebug.setAttribute("aria-pressed", String(state.debugGrid));
-    ui.btnAudio.setAttribute("aria-pressed", String(audio.enabled));
-    ui.btnAudio.textContent = audio.enabled ? "SFX" : "Mute";
+
+    const soundOn = audio.enabled;
+    ui.btnAudio.setAttribute("aria-pressed", String(soundOn));
+    ui.btnAudio.textContent = soundOn ? "SFX" : "Mute";
+    if (ui.btnMenuSound) {
+      ui.btnMenuSound.setAttribute("aria-pressed", String(soundOn));
+      ui.labelMenuSound.textContent = soundOn ? "Sound: On" : "Sound: Off";
+      ui.iconSoundOn.classList.toggle("hidden", !soundOn);
+      ui.iconSoundOff.classList.toggle("hidden", soundOn);
+    }
+    if (ui.btnPauseSound) {
+      ui.btnPauseSound.setAttribute("aria-pressed", String(soundOn));
+      ui.btnPauseSound.textContent = soundOn ? "Sound: On" : "Sound: Off";
+    }
     ui.statusState.textContent = `STATE: ${state.mode.toUpperCase()}`;
+    refreshLevelCards();
   }
 
   // =========================================================================
@@ -1248,17 +1375,30 @@
       setMode("playing");
     }
     if (input.wasPressed("KeyP", "Escape")) {
-      if (state.mode === "playing") setMode("paused");
-      else if (state.mode === "paused") setMode("playing");
+      if (state.mode === "title" && state.menuView !== "home") {
+        audio.uiClick();
+        setMenuView("home");
+      } else if (state.mode === "playing") {
+        setMode("paused");
+      } else if (state.mode === "paused") {
+        setMode("playing");
+      }
     }
     if (input.wasPressed("KeyR") && state.mode !== "title") {
       loadLevel(state.levelIndex, false);
       setMode("playing");
     }
 
-    // Keep ambient kiln world alive during title & pause overlays
+    // Keep ambient kiln world & animated glaze water alive during menu/pause
     updateAmbientEmbers(dt);
+    updateVatBubbles(dt);
     state.vat.step(dt);
+
+    if (state.mode === "title") {
+      updateMenuAtmosphere(dt);
+      updateParticlesAndText(dt);
+      return;
+    }
 
     if (state.mode !== "playing") {
       updateParticlesAndText(dt);
@@ -1675,6 +1815,74 @@
         e.x = Math.random() * WORLD_WIDTH;
       }
     }
+  }
+
+  function updateVatBubbles(dt) {
+    const vat = state.vat;
+    if (!vat) return;
+    const restY = vat.currentRestSurfaceY;
+    for (const b of state.vatBubbles) {
+      b.y -= b.speedY * dt;
+      b.phase += dt * 2.2;
+      b.x += Math.sin(b.phase) * b.wobble * dt;
+      if (b.y < restY + 6) {
+        b.y = vat.y + vat.h - 10 - Math.random() * 18;
+        b.x = vat.x + 18 + Math.random() * (vat.w - 36);
+      }
+    }
+  }
+
+  function updateMenuAtmosphere(dt) {
+    const vat = state.vat;
+    if (!vat) return;
+
+    // Periodic ceiling glaze droplets dripping into the shimmering vat
+    state.menuDripTimer -= dt;
+    if (state.menuDripTimer <= 0) {
+      state.menuDripTimer = 0.75 + Math.random() * 1.15;
+      state.ambientDrops.push({
+        x: vat.x + 48 + Math.random() * (vat.w - 96),
+        y: 62,
+        vy: 60,
+        r: 4 + Math.random() * 2.5,
+      });
+    }
+
+    for (let i = state.ambientDrops.length - 1; i >= 0; i--) {
+      const d = state.ambientDrops[i];
+      d.vy += 680 * dt;
+      d.y += d.vy * dt;
+      const sy = vat.sampleSurfaceY(d.x);
+      if (d.y >= sy) {
+        vat.splashAt(d.x, 125 + Math.random() * 90, 2);
+        spawnParticles(d.x, sy, 6, {
+          color: state.level.glazePalette.droplet,
+          speedMin: 45,
+          speedMax: 135,
+          angleSpread: Math.PI * 0.7,
+          gravity: 500,
+          sizeMin: 1.8,
+          sizeMax: 3.6,
+          lifeMin: 0.22,
+          lifeMax: 0.48,
+        });
+        state.ambientDrops.splice(i, 1);
+      }
+    }
+
+    // Gently bob the floating terracotta vessels on the live menu waves
+    let displaced = 0;
+    for (const b of state.bobbers) {
+      const bcx = b.x + b.w * 0.5;
+      const sy = vat.sampleSurfaceY(bcx);
+      const targetY = sy - b.h * (1 - b.density * 0.92);
+      b.y = lerp(b.y, targetY, 1 - Math.exp(-dt * 5.2));
+      const leftSy = vat.sampleSurfaceY(b.x + 6);
+      const rightSy = vat.sampleSurfaceY(b.x + b.w - 6);
+      b.tilt = lerp(b.tilt, clamp(Math.atan2(rightSy - leftSy, b.w - 12), -0.22, 0.22), 1 - Math.exp(-dt * 6));
+      displaced += b.w * b.h * b.density * 0.85;
+    }
+    vat.setDisplacedArea(displaced);
   }
 
   function updateParticlesAndText(dt) {
@@ -2429,7 +2637,7 @@
     ctx.fillStyle = body;
     ctx.fill();
 
-    // Subtle submerged volumetric caustics
+    // Subtle submerged volumetric caustics & rising glaze bubbles
     ctx.save();
     ctx.clip();
     ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
@@ -2443,7 +2651,35 @@
       ctx.closePath();
       ctx.fill();
     }
+
+    for (const b of state.vatBubbles) {
+      ctx.globalAlpha = b.alpha;
+      ctx.strokeStyle = pal.surfaceBright;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
+
+    // Falling menu glaze droplets creating real surface splashes
+    for (const d of state.ambientDrops) {
+      const g = ctx.createRadialGradient(d.x - 1, d.y - 2, 1, d.x, d.y, d.r + 1);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.45, pal.surfaceBright);
+      g.addColorStop(1, pal.surfaceMid);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - d.r * 1.9);
+      ctx.quadraticCurveTo(d.x + d.r * 1.2, d.y, d.x, d.y + d.r);
+      ctx.quadraticCurveTo(d.x - d.r * 1.2, d.y, d.x, d.y - d.r * 1.9);
+      ctx.fill();
+    }
 
     // Specular meniscus wave ribbon along top surface
     ctx.beginPath();
@@ -2776,75 +3012,138 @@
   // =========================================================================
   // 16. UI BUTTON WIRING
   // =========================================================================
+  function enterGameplay(resetChamber = false) {
+    audio.unlock();
+    if (resetChamber) {
+      loadLevel(state.levelIndex, false);
+    }
+    state.vat.splashAt(state.vat.x + state.vat.w * 0.5, 190, 4);
+    audio.startChime();
+    setMenuView("home");
+    setMode("playing");
+    syncUI();
+    canvas.focus({ preventScroll: true });
+  }
+
+  function returnToMainMenu(view = "home") {
+    audio.unlock();
+    audio.uiClick();
+    setMenuView(view);
+    setMode("title");
+    syncUI();
+  }
+
+  function toggleSound() {
+    audio.toggle();
+    if (audio.enabled) {
+      audio.unlock();
+      audio.uiClick();
+    }
+    syncUI();
+  }
+
   function bindUI() {
-    ui.btnPlay.addEventListener("click", () => {
+    // Main Menu Home buttons
+    ui.btnPlay.addEventListener("click", () => enterGameplay(false));
+    ui.btnOpenLevels.addEventListener("click", () => {
       audio.unlock();
-      setMode("playing");
-      canvas.focus({ preventScroll: true });
+      audio.uiClick();
+      setMenuView("levels");
     });
-
+    ui.btnOpenInstructions.addEventListener("click", () => {
+      audio.unlock();
+      audio.uiClick();
+      setMenuView("instructions");
+    });
+    ui.btnMenuSound.addEventListener("click", toggleSound);
+    ui.btnMenuRestart.addEventListener("click", () => enterGameplay(true));
     ui.btnTitleDebug.addEventListener("click", () => {
-      audio.unlock();
       state.debugGrid = true;
-      setMode("playing");
-      syncUI();
-      canvas.focus({ preventScroll: true });
+      enterGameplay(false);
     });
 
+    // Level Selection cards & hover preview
+    const levelCards = ui.overlayTitle.querySelectorAll(".level-card");
+    levelCards.forEach((card) => {
+      const idx = Number(card.getAttribute("data-level-index"));
+      card.addEventListener("mouseenter", () => {
+        if (state.levelIndex !== idx) {
+          loadLevel(idx, true);
+        }
+      });
+      card.addEventListener("click", () => {
+        audio.unlock();
+        loadLevel(idx, false);
+        enterGameplay(false);
+      });
+    });
+
+    ui.btnLevelsBack.addEventListener("click", () => {
+      audio.uiClick();
+      setMenuView("home");
+    });
+    ui.btnLevelsPlay.addEventListener("click", () => enterGameplay(false));
+
+    ui.btnInstructionsBack.addEventListener("click", () => {
+      audio.uiClick();
+      setMenuView("home");
+    });
+    ui.btnInstructionsPlay.addEventListener("click", () => enterGameplay(false));
+
+    // Clicking empty menu backdrop gently ripples the animated kiln glaze vat
+    ui.overlayTitle.addEventListener("pointerdown", (e) => {
+      if (e.target === ui.overlayTitle || e.target.classList.contains("menu-views-stage")) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0) {
+          const wx = clamp(((e.clientX - rect.left) / rect.width) * WORLD_WIDTH, state.vat.x + 12, state.vat.x + state.vat.w - 12);
+          state.vat.splashAt(wx, 180, 3);
+          audio.unlock();
+          audio.splash(0.35);
+        }
+      }
+    });
+
+    // Pause Overlay buttons
     ui.btnResume.addEventListener("click", () => {
+      audio.uiClick();
       setMode("playing");
       canvas.focus({ preventScroll: true });
     });
+    ui.btnPauseLevels.addEventListener("click", () => returnToMainMenu("levels"));
+    ui.btnPauseInstructions.addEventListener("click", () => returnToMainMenu("instructions"));
+    ui.btnPauseSound.addEventListener("click", toggleSound);
+    ui.btnPauseReset.addEventListener("click", () => enterGameplay(true));
+    ui.btnPauseMenu.addEventListener("click", () => returnToMainMenu("home"));
 
-    ui.btnPauseReset.addEventListener("click", () => {
-      loadLevel(state.levelIndex, false);
-      setMode("playing");
-      canvas.focus({ preventScroll: true });
-    });
-
-    ui.btnReset.addEventListener("click", () => {
-      audio.unlock();
-      loadLevel(state.levelIndex, false);
-      setMode("playing");
-      canvas.focus({ preventScroll: true });
-    });
-
+    // HUD Bar buttons
+    ui.btnMenuHome.addEventListener("click", () => returnToMainMenu("home"));
+    ui.btnReset.addEventListener("click", () => enterGameplay(true));
     ui.btnPause.addEventListener("click", () => {
+      audio.uiClick();
       if (state.mode === "playing") setMode("paused");
       else if (state.mode === "paused") setMode("playing");
-      else if (state.mode === "title") setMode("playing");
+      else if (state.mode === "title") enterGameplay(false);
     });
-
     ui.btnDebug.addEventListener("click", () => {
       state.debugGrid = !state.debugGrid;
+      audio.uiClick();
       syncUI();
       canvas.focus({ preventScroll: true });
     });
-
-    ui.btnAudio.addEventListener("click", () => {
-      audio.toggle();
-      if (audio.enabled) audio.unlock();
-      syncUI();
-    });
-
+    ui.btnAudio.addEventListener("click", toggleSound);
     ui.btnChamber.addEventListener("click", () => {
       audio.unlock();
       loadLevel(state.levelIndex + 1, false);
-      setMode("playing");
-      canvas.focus({ preventScroll: true });
+      enterGameplay(false);
     });
 
+    // Level Complete buttons
     ui.btnNext.addEventListener("click", () => {
       loadLevel(state.levelIndex + 1, false);
-      setMode("playing");
-      canvas.focus({ preventScroll: true });
+      enterGameplay(false);
     });
-
-    ui.btnReplay.addEventListener("click", () => {
-      loadLevel(state.levelIndex, false);
-      setMode("playing");
-      canvas.focus({ preventScroll: true });
-    });
+    ui.btnReplay.addEventListener("click", () => enterGameplay(true));
+    ui.btnCompleteMenu.addEventListener("click", () => returnToMainMenu("home"));
 
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(resizeCanvas).observe(canvasMount);

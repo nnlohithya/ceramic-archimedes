@@ -6,7 +6,7 @@
   <title>Kiln-Glaze Archimedes</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="in-menu">
   <div class="workshop-shell">
     <header class="hud-bar" aria-label="Game status and controls">
       <div class="brand-plaque">
@@ -41,6 +41,9 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-menu-home" class="brass-btn icon-btn" type="button" title="Return to Main Menu">
+          Menu
+        </button>
         <button id="btn-chamber" class="brass-btn" type="button" title="Switch chamber (1 / 2)">
           Chamber I
         </button>
@@ -50,8 +53,8 @@
         <button id="btn-audio" class="brass-btn icon-btn" type="button" title="Toggle sound (M)" aria-pressed="true">
           SFX
         </button>
-        <button id="btn-reset" class="brass-btn icon-btn" type="button" title="Reset chamber (R)">
-          Reset
+        <button id="btn-reset" class="brass-btn icon-btn" type="button" title="Restart chamber (R)">
+          Restart
         </button>
         <button id="btn-pause" class="brass-btn icon-btn" type="button" title="Pause / Resume (P / Esc)" aria-pressed="false">
           Pause
@@ -69,31 +72,196 @@
           aria-label="Kiln-Glaze Archimedes interactive 2D canvas"
         ></canvas>
 
-        <!-- Title Overlay -->
-        <section id="overlay-title" class="overlay-card visible" aria-labelledby="title-heading">
-          <div class="card-arch-frame">
-            <div class="card-ornament" aria-hidden="true">
-              <svg viewBox="0 0 120 36" width="120" height="36" fill="none">
-                <path d="M8 22C28 22 36 8 60 8C84 8 92 22 112 22" stroke="#d9a15b" stroke-width="1.6" stroke-linecap="round"/>
-                <circle cx="60" cy="8" r="3.5" fill="#46b6c2" stroke="#f0d29c" stroke-width="1.4"/>
-                <path d="M36 28H84" stroke="#b9773f" stroke-width="1.2" stroke-dasharray="4 4"/>
-              </svg>
+        <!-- Main Menu Overlay (Live Kiln Backdrop + Multi-View Transitions) -->
+        <section
+          id="overlay-title"
+          class="overlay-card menu-overlay visible"
+          data-menu-view="home"
+          aria-labelledby="title-heading"
+        >
+          <!-- Animated Glaze Water Horizon Waves framing the bottom edge of the menu -->
+          <div class="menu-water-horizon" aria-hidden="true">
+            <svg class="wave-layer wave-back" viewBox="0 0 1440 120" preserveAspectRatio="none">
+              <path d="M0,48 C180,92 360,8 540,48 C720,88 900,12 1080,48 C1260,84 1350,24 1440,48 L1440,120 L0,120 Z" />
+            </svg>
+            <svg class="wave-layer wave-front" viewBox="0 0 1440 120" preserveAspectRatio="none">
+              <path d="M0,62 C200,24 400,104 600,62 C800,20 1000,98 1200,62 C1320,38 1390,72 1440,62 L1440,120 L0,120 Z" />
+            </svg>
+            <span class="wave-shimmer-line"></span>
+          </div>
+
+          <div class="menu-views-stage">
+            <!-- VIEW 1: Main Menu Home -->
+            <div class="menu-view view-home active" data-view="home">
+              <div class="card-arch-frame menu-home-card">
+                <div class="card-ornament" aria-hidden="true">
+                  <svg viewBox="0 0 160 44" width="160" height="44" fill="none">
+                    <path d="M10 30C38 30 50 10 80 10C110 10 122 30 150 30" stroke="#e4b06a" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M26 30C48 22 60 17 80 17C100 17 112 22 134 30" stroke="rgba(126, 232, 240, 0.55)" stroke-width="1.4" stroke-linecap="round"/>
+                    <circle cx="80" cy="10" r="4.5" fill="#46b6c2" stroke="#f7dfb2" stroke-width="1.6"/>
+                    <path d="M44 37H116" stroke="#b9773f" stroke-width="1.2" stroke-dasharray="5 4"/>
+                  </svg>
+                </div>
+
+                <p class="eyebrow">ARTISAN BUOYANCY PLATFORMER</p>
+                <h2 id="title-heading" class="hero-title">Kiln-Glaze Archimedes</h2>
+                <p class="overlay-copy menu-tagline">
+                  Rise across vaulted firebrick arches, dip into luminous slip-glaze to shift the vat by Archimedes' law, and awaken every ceramic seal.
+                </p>
+
+                <nav class="menu-actions" aria-label="Main Menu">
+                  <button id="btn-play" class="menu-btn primary-clay-btn btn-sheen" type="button">
+                    <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                    <span>Play</span>
+                  </button>
+
+                  <div class="menu-row">
+                    <button id="btn-open-levels" class="menu-btn secondary-brass-btn" type="button">
+                      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4V5zm9 0h7v6h-7V5zM4 13h7v6H4v-6zm9 0h7v6h-7v-6z" fill="currentColor"/></svg>
+                      <span>Level Selection</span>
+                    </button>
+                    <button id="btn-open-instructions" class="menu-btn secondary-brass-btn" type="button">
+                      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
+                      <span>Instructions</span>
+                    </button>
+                  </div>
+
+                  <div class="menu-row utility-row">
+                    <button id="btn-menu-sound" class="menu-btn utility-brass-btn" type="button" aria-pressed="true">
+                      <svg id="icon-sound-on" class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z" fill="currentColor"/></svg>
+                      <svg id="icon-sound-off" class="btn-icon hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 12a4.5 4.5 0 0 0-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0a6.9 6.9 0 0 1-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06a7 7 0 0 1 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25A6.9 6.9 0 0 1 14 18.7v2.06a8.9 8.9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z" fill="currentColor"/></svg>
+                      <span id="label-menu-sound">Sound: On</span>
+                    </button>
+                    <button id="btn-menu-restart" class="menu-btn utility-brass-btn" type="button">
+                      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a5 5 0 1 1-4.9 6H5.06A7 7 0 1 0 12 5z" fill="currentColor"/></svg>
+                      <span>Restart</span>
+                    </button>
+                  </div>
+                </nav>
+
+                <div class="menu-footer-meta">
+                  <span id="menu-selected-pill" class="active-chamber-pill">Active: Chamber I · The Bisque Arch</span>
+                  <button id="btn-title-debug" class="text-link-btn" type="button">Launch with Collider Grid (F3)</button>
+                </div>
+              </div>
             </div>
-            <p class="eyebrow">PHASE I · CERAMIC WORKSHOP FOUNDATION</p>
-            <h2 id="title-heading">Kiln-Glaze Archimedes</h2>
-            <p class="overlay-copy">
-              Guide the bisque vessel across warm firebrick arches, dip into the celadon glaze vat to displace liquid by buoyancy, and toss slip-glaze beads toward ceramic chimes.
-            </p>
-            <div class="key-legend">
-              <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Move</span>
-              <span><kbd>W</kbd> / <kbd>Space</kbd> Jump &amp; Buoy</span>
-              <span><kbd>S</kbd> / <kbd>↓</kbd> Dive / Drop</span>
-              <span><kbd>Mouse</kbd> Aim · <kbd>LMB</kbd> Glaze Bead</span>
-              <span><kbd>RMB</kbd> Vat Ripple · <kbd>F3</kbd> Colliders</span>
+
+            <!-- VIEW 2: Level Selection -->
+            <div class="menu-view view-levels" data-view="levels" aria-hidden="true">
+              <div class="card-arch-frame menu-sub-card">
+                <div class="subview-header">
+                  <p class="eyebrow">SELECT A KILN CHAMBER</p>
+                  <h2>Level Selection</h2>
+                  <p class="overlay-copy compact-copy">Hover a chamber to preview its glaze hue and firing atmosphere.</p>
+                </div>
+
+                <div class="level-grid">
+                  <button class="level-card selected" type="button" data-level-index="0">
+                    <div class="level-preview preview-celadon" aria-hidden="true">
+                      <svg viewBox="0 0 280 96" preserveAspectRatio="none">
+                        <path d="M0,96 L0,52 C48,38 92,66 140,50 C188,34 232,62 280,46 L280,96 Z" fill="rgba(70,182,194,0.68)"/>
+                        <path d="M0,62 C52,74 102,46 154,60 C206,74 244,50 280,58" fill="none" stroke="#a6f5fb" stroke-width="2.5"/>
+                        <circle cx="70" cy="28" r="11" fill="rgba(255,176,92,0.75)"/>
+                        <rect x="218" y="34" width="38" height="10" rx="3" fill="#d9a15b" opacity="0.85"/>
+                        <rect x="116" y="42" width="44" height="8" rx="2" fill="#b06e3f" opacity="0.9"/>
+                      </svg>
+                      <span class="level-badge" id="badge-level-0">READY</span>
+                    </div>
+                    <div class="level-card-body">
+                      <div class="level-title-row">
+                        <span class="roman-numeral">I</span>
+                        <h3>The Bisque Arch</h3>
+                      </div>
+                      <p class="level-desc">Balanced celadon dipping vat, wide drying shelves, and twin terracotta bobbers.</p>
+                      <div class="level-meta-tags">
+                        <span>CONE 06</span>
+                        <span>998°C</span>
+                        <span>4 SEALS</span>
+                        <span id="best-level-0">BEST —</span>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button class="level-card" type="button" data-level-index="1">
+                    <div class="level-preview preview-cobalt" aria-hidden="true">
+                      <svg viewBox="0 0 280 96" preserveAspectRatio="none">
+                        <path d="M0,96 L0,46 C50,62 96,32 146,48 C196,64 238,34 280,48 L280,96 Z" fill="rgba(56,124,218,0.72)"/>
+                        <path d="M0,56 C56,42 104,70 156,54 C208,38 246,64 280,52" fill="none" stroke="#a9d4ff" stroke-width="2.5"/>
+                        <circle cx="140" cy="24" r="12" fill="rgba(255,156,74,0.78)"/>
+                        <rect x="126" y="34" width="28" height="44" fill="rgba(182,226,255,0.22)"/>
+                        <rect x="52" y="36" width="42" height="8" rx="2" fill="#d9a15b" opacity="0.9"/>
+                        <rect x="188" y="38" width="42" height="8" rx="2" fill="#d9a15b" opacity="0.9"/>
+                      </svg>
+                      <span class="level-badge" id="badge-level-1">READY</span>
+                    </div>
+                    <div class="level-card-body">
+                      <div class="level-title-row">
+                        <span class="roman-numeral">II</span>
+                        <h3>The Slip-Glaze Well</h3>
+                      </div>
+                      <p class="level-desc">Deep cobalt basin, shimmering steam updraft vent, brass ledges, and three buoyant floats.</p>
+                      <div class="level-meta-tags">
+                        <span>CONE 04</span>
+                        <span>1042°C</span>
+                        <span>5 SEALS</span>
+                        <span id="best-level-1">BEST —</span>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="subview-footer">
+                  <button id="btn-levels-back" class="secondary-brass-btn" type="button">← Back to Menu</button>
+                  <button id="btn-levels-play" class="primary-clay-btn btn-sheen" type="button">Play Selected</button>
+                </div>
+              </div>
             </div>
-            <div class="overlay-cta">
-              <button id="btn-play" class="primary-clay-btn" type="button">Enter the Kiln</button>
-              <button id="btn-title-debug" class="secondary-brass-btn" type="button">Enter + Debug Grid</button>
+
+            <!-- VIEW 3: Instructions -->
+            <div class="menu-view view-instructions" data-view="instructions" aria-hidden="true">
+              <div class="card-arch-frame menu-sub-card">
+                <div class="subview-header">
+                  <p class="eyebrow">POTTER'S FIELD GUIDE</p>
+                  <h2>Instructions</h2>
+                  <p class="overlay-copy compact-copy">Master buoyancy, aiming, and glaze displacement inside the kiln.</p>
+                </div>
+
+                <div class="instructions-grid">
+                  <article class="inst-card">
+                    <span class="inst-badge">MOVE</span>
+                    <h3>Climb &amp; Stride</h3>
+                    <p>Use <kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> to move. Press <kbd>W</kbd>/<kbd>Space</kbd> to jump onto firebrick arches and wooden drying shelves; tap <kbd>S</kbd>/<kbd>↓</kbd> to drop through shelves.</p>
+                  </article>
+                  <article class="inst-card">
+                    <span class="inst-badge inst-glaze">BUOY</span>
+                    <h3>Archimedes' Principle</h3>
+                    <p>Dipping your vessel or standing on terracotta bobbers displaces liquid glaze and lifts the brass <strong>Δh</strong> gauge. Hold <kbd>Space</kbd> to swim up or <kbd>S</kbd> to dive deep.</p>
+                  </article>
+                  <article class="inst-card">
+                    <span class="inst-badge inst-aim">AIM</span>
+                    <h3>Glaze Beads &amp; Ripples</h3>
+                    <p>Aim with the <strong>Mouse</strong>. <kbd>LMB</kbd> throws a slip-glaze bead along the preview arc to trigger seals or push floats. <kbd>RMB</kbd> creates ripples directly inside the vat.</p>
+                  </article>
+                  <article class="inst-card">
+                    <span class="inst-badge inst-goal">GOAL</span>
+                    <h3>Awaken the Exit Kiln</h3>
+                    <p>Collect every floating glaze seal by touch, bead splash, or <kbd>E</kbd> Kiln Pulse, then step into the glowing arched exit flue to complete the chamber firing.</p>
+                  </article>
+                </div>
+
+                <div class="shortcut-strip">
+                  <span><kbd>P</kbd>/<kbd>Esc</kbd> Pause</span>
+                  <span><kbd>R</kbd> Restart</span>
+                  <span><kbd>M</kbd> Sound</span>
+                  <span><kbd>1</kbd>/<kbd>2</kbd> Switch Chamber</span>
+                  <span><kbd>F3</kbd> Collider Grid</span>
+                </div>
+
+                <div class="subview-footer">
+                  <button id="btn-instructions-back" class="secondary-brass-btn" type="button">← Back to Menu</button>
+                  <button id="btn-instructions-play" class="primary-clay-btn btn-sheen" type="button">Begin Firing</button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -104,9 +272,17 @@
             <p class="eyebrow">CHAMBER HELD</p>
             <h2 id="pause-heading">Kiln Damper Closed</h2>
             <p class="overlay-copy">The embers glow softly while the glaze rests still.</p>
-            <div class="overlay-cta">
-              <button id="btn-resume" class="primary-clay-btn" type="button">Resume</button>
-              <button id="btn-pause-reset" class="secondary-brass-btn" type="button">Reset Chamber</button>
+            <div class="pause-menu-stack">
+              <button id="btn-resume" class="primary-clay-btn btn-sheen" type="button">Resume</button>
+              <div class="menu-row">
+                <button id="btn-pause-levels" class="secondary-brass-btn" type="button">Level Selection</button>
+                <button id="btn-pause-instructions" class="secondary-brass-btn" type="button">Instructions</button>
+              </div>
+              <div class="menu-row">
+                <button id="btn-pause-sound" class="utility-brass-btn" type="button" aria-pressed="true">Sound: On</button>
+                <button id="btn-pause-reset" class="utility-brass-btn" type="button">Restart</button>
+              </div>
+              <button id="btn-pause-menu" class="text-link-btn" type="button">← Return to Main Menu</button>
             </div>
           </div>
         </section>
@@ -123,8 +299,9 @@
               <div><span>Score</span><strong id="stat-score">0</strong></div>
             </div>
             <div class="overlay-cta">
-              <button id="btn-next" class="primary-clay-btn" type="button">Next Chamber</button>
-              <button id="btn-replay" class="secondary-brass-btn" type="button">Replay</button>
+              <button id="btn-next" class="primary-clay-btn btn-sheen" type="button">Next Chamber</button>
+              <button id="btn-replay" class="secondary-brass-btn" type="button">Restart</button>
+              <button id="btn-complete-menu" class="secondary-brass-btn" type="button">Main Menu</button>
             </div>
           </div>
         </section>
