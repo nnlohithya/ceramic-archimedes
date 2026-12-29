@@ -4083,6 +4083,24 @@
     ctx.restore();
   }
 
+  function getSpotlightVisibility(wx, wy) {
+    if (!state.level || !state.level.spotlightEnabled || !state.level.spotlight) return 1;
+    const sp = state.level.spotlight;
+    const dx = wx - sp.x;
+    const dy = wy - sp.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > sp.range) return 0.12;
+    let diff = Math.atan2(dy, dx) - sp.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const absDiff = Math.abs(diff);
+    const inner = sp.spread * 0.72;
+    const outer = sp.spread * 1.15;
+    if (absDiff <= inner) return 1;
+    if (absDiff >= outer) return 0.15;
+    return lerp(1, 0.15, (absDiff - inner) / (outer - inner));
+  }
+
   function drawSpotlightMask() {
     const sp = state.level.spotlight;
     if (!sp) return;
@@ -4092,22 +4110,53 @@
     ctx.beginPath();
     ctx.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     ctx.moveTo(sp.x, sp.y);
-    ctx.arc(sp.x, sp.y, sp.range, sp.angle - sp.spread, sp.angle + sp.spread, false);
+    ctx.arc(sp.x, sp.y, sp.range, sp.angle - sp.spread * 1.12, sp.angle + sp.spread * 1.12, false);
     ctx.closePath();
-    ctx.fillStyle = "rgba(7, 4, 3, 0.86)";
+    ctx.fillStyle = "rgba(7, 4, 3, 0.84)";
     ctx.fill("evenodd");
 
-    // Soft warm lantern cone beam inside the spotlight
-    const beam = ctx.createRadialGradient(sp.x, sp.y, 14, sp.x, sp.y, sp.range * 0.85);
-    beam.addColorStop(0, "rgba(255, 224, 158, 0.22)");
-    beam.addColorStop(0.6, "rgba(255, 178, 96, 0.08)");
-    beam.addColorStop(1, "rgba(255, 178, 96, 0)");
-    ctx.fillStyle = beam;
+    // Soft feathered edge inside the spotlight cone for smooth lighting transitions
+    const feather = ctx.createRadialGradient(sp.x, sp.y, 18, sp.x, sp.y, sp.range * 0.92);
+    feather.addColorStop(0, "rgba(255, 224, 158, 0.24)");
+    feather.addColorStop(0.55, "rgba(255, 178, 96, 0.08)");
+    feather.addColorStop(1, "rgba(7, 4, 3, 0.45)");
+    ctx.fillStyle = feather;
     ctx.beginPath();
     ctx.moveTo(sp.x, sp.y);
-    ctx.arc(sp.x, sp.y, sp.range, sp.angle - sp.spread, sp.angle + sp.spread, false);
+    ctx.arc(sp.x, sp.y, sp.range, sp.angle - sp.spread * 1.12, sp.angle + sp.spread * 1.12, false);
     ctx.closePath();
     ctx.fill();
+
+    // Fair gameplay cues: subtle emissive outlines for pumps, parcels, and active hazards
+    for (const spump of state.level.screwPumps || []) {
+      const vis = getSpotlightVisibility(spump.x1, spump.y1);
+      ctx.strokeStyle = `rgba(158, 244, 250, ${0.22 + vis * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(spump.x1, spump.y1, 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const wp of state.waterParcels || []) {
+      const vis = getSpotlightVisibility(wp.x, wp.y);
+      ctx.fillStyle = `rgba(158, 244, 250, ${0.25 + vis * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(wp.x, wp.y, wp.r * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const tc of state.level.thermalCrackStates || []) {
+      if (tc.phase === "dormant" || tc.pts.length === 0) continue;
+      const vis = getSpotlightVisibility(tc.pts[0].x, tc.pts[0].y);
+      ctx.strokeStyle =
+        tc.phase === "warning"
+          ? `rgba(255, 200, 90, ${0.35 + vis * 0.45})`
+          : `rgba(255, 96, 40, ${0.4 + vis * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tc.pts[0].x, tc.pts[0].y, 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Light source brass housing
     ctx.fillStyle = "#f2cf94";
