@@ -729,6 +729,10 @@ body.in-menu .hud-metrics {
   background: linear-gradient(180deg, #3c221b 0%, #1d151d 56%, #122e66 100%);
 }
 
+.preview-jade {
+  background: linear-gradient(180deg, #4b2218 0%, #1e1c1a 56%, #11453a 100%);
+}
+
 .level-badge {
   position: absolute;
   top: 8px;

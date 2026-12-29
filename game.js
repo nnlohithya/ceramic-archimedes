@@ -684,6 +684,167 @@
         ],
         seed: 202,
       },
+      {
+        id: 3,
+        roman: "III",
+        name: "The Final Cistern",
+        subtitle: "Chamber III · The Final Cistern",
+        baseTemp: 1095,
+        coneLabel: "CONE 02",
+        timeLimit: 180,
+        thermalCracksEnabled: true,
+        spotlightEnabled: false,
+        spawn: { x: 84, y: 468 },
+        glazePalette: {
+          surfaceBright: "#9efbe0",
+          surfaceMid: "#34c49e",
+          bodyTop: "rgba(44, 178, 146, 0.82)",
+          bodyMid: "rgba(18, 108, 92, 0.90)",
+          bodyDeep: "rgba(9, 48, 44, 0.97)",
+          droplet: "#82f5d4",
+          glow: "rgba(64, 212, 172, 0.34)",
+        },
+        vat: {
+          x: 186,
+          y: 540,
+          w: 480,
+          h: 138,
+          baseSurfaceY: 556,
+          maxRise: 46,
+          density: 1.08,
+          numCols: 42,
+        },
+        upperCistern: {
+          x: 964,
+          y: 174,
+          w: 180,
+          h: 92,
+          fill: 0,
+          deliveredParcels: 0,
+          requiredParcels: 18,
+        },
+        screwPumps: [
+          {
+            id: "pump1",
+            label: "SCREW-PUMP I",
+            x1: 596,
+            y1: 564,
+            x2: 752,
+            y2: 404,
+            active: false,
+            spin: 0,
+            rate: 0.36,
+            needsTransfer: false,
+          },
+          {
+            id: "pump2",
+            label: "SCREW-PUMP II",
+            x1: 798,
+            y1: 404,
+            x2: 968,
+            y2: 214,
+            active: false,
+            spin: 0,
+            rate: 0.36,
+            needsTransfer: true,
+          },
+        ],
+        thermalCracks: [
+          {
+            pattern: "pingpong",
+            speed: 0.68,
+            warnDuration: 1.6,
+            activeDuration: 3.0,
+            dormantDuration: 2.2,
+            pts: [
+              { x: 56, y: 120 },
+              { x: 102, y: 164 },
+              { x: 86, y: 218 },
+              { x: 134, y: 262 },
+            ],
+          },
+          {
+            pattern: "pulse_sweep",
+            speed: 0.85,
+            warnDuration: 1.7,
+            activeDuration: 2.8,
+            dormantDuration: 2.3,
+            pts: [
+              { x: 774, y: 548 },
+              { x: 822, y: 586 },
+              { x: 806, y: 632 },
+              { x: 858, y: 668 },
+            ],
+          },
+          {
+            pattern: "linear",
+            speed: 0.56,
+            warnDuration: 1.6,
+            activeDuration: 3.1,
+            dormantDuration: 2.1,
+            pts: [
+              { x: 1086, y: 472 },
+              { x: 1134, y: 520 },
+              { x: 1114, y: 576 },
+              { x: 1166, y: 626 },
+            ],
+          },
+        ],
+        goal: {
+          x: 1152,
+          y: 146,
+          w: 92,
+          h: 118,
+        },
+        updrafts: [
+          { x: 374, y: 204, w: 86, h: 256, strength: 1560 },
+        ],
+        hazards: [
+          { x: 696, y: 660, w: 120, h: 18, type: "ember_grate" },
+          { x: 944, y: 660, w: 140, h: 18, type: "ember_grate" },
+        ],
+        platforms: [
+          { x: 0, y: 678, w: 1280, h: 42, type: "clay_wall" },
+          { x: 0, y: 0, w: 36, h: 678, type: "clay_wall" },
+          { x: 1244, y: 0, w: 36, h: 678, type: "clay_wall" },
+          { x: 36, y: 540, w: 150, h: 138, type: "clay_wall" },
+          { x: 666, y: 540, w: 578, h: 138, type: "clay_wall" },
+          { x: 170, y: 538, w: 28, h: 20, type: "rim" },
+          { x: 652, y: 538, w: 28, h: 20, type: "rim" },
+          { x: 72, y: 446, w: 136, h: 22, type: "stone" },
+          { x: 248, y: 362, w: 148, h: 18, type: "shelf", oneWay: true },
+          { x: 484, y: 426, w: 152, h: 22, type: "stone" },
+          { x: 488, y: 256, w: 156, h: 18, type: "brass", oneWay: true },
+          { x: 712, y: 404, w: 136, h: 24, type: "stone" },
+          { x: 920, y: 264, w: 324, h: 26, type: "stone" },
+        ],
+        bobbers: [
+          { x: 280, y: 556, w: 62, h: 42, density: 0.45, kind: "jar" },
+          { x: 444, y: 554, w: 88, h: 36, density: 0.39, kind: "raft" },
+        ],
+        seals: [
+          { id: "f1", x: 140, y: 396, r: 16, collected: false },
+          { id: "f2", x: 322, y: 312, r: 16, collected: false },
+          { id: "f3", x: 566, y: 206, r: 16, collected: false },
+          { id: "f4", x: 780, y: 352, r: 16, collected: false },
+        ],
+        spyHoles: [
+          { x: 195, y: 165, r: 36 },
+          { x: 495, y: 120, r: 34 },
+          { x: 640, y: 112, r: 46 },
+          { x: 1055, y: 135, r: 36 },
+        ],
+        shelfProps: [
+          { x: 48, y: 332, items: ["amphora", "teapot", "vase"] },
+          { x: 706, y: 204, items: ["saggar", "amphora", "bowl"] },
+        ],
+        lanterns: [
+          { x: 240, y: 0, ropeLen: 118 },
+          { x: 560, y: 0, ropeLen: 102 },
+          { x: 960, y: 0, ropeLen: 120 },
+        ],
+        seed: 303,
+      },
     ];
   }
 
@@ -1638,6 +1799,9 @@
       setMode("playing");
     } else if (input.wasPressed("Digit2")) {
       loadLevel(1, false);
+      setMode("playing");
+    } else if (input.wasPressed("Digit3")) {
+      loadLevel(2, false);
       setMode("playing");
     }
     if (input.wasPressed("KeyP", "Escape")) {
@@ -2615,7 +2779,7 @@
     drawKilnVignette();
     if (state.mode === "playing" && !state.debugGrid) {
       if (state.level.id === 1) drawLevel1Tutorial();
-      else if (state.level.id === 2) drawLevel2ObjectiveHUD();
+      else if (state.level.id >= 2) drawLevel2ObjectiveHUD();
     }
 
     // Layer 11: Optional Phase 1 Debug / Collider Inspector
