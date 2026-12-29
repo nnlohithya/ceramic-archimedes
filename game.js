@@ -80,6 +80,13 @@
     overlayTitle: document.getElementById("overlay-title"),
     overlayPause: document.getElementById("overlay-pause"),
     overlayComplete: document.getElementById("overlay-complete"),
+    overlayFailed: document.getElementById("overlay-failed"),
+    failedSummary: document.getElementById("failed-summary"),
+    failStatDelivered: document.getElementById("fail-stat-delivered"),
+    failStatThermal: document.getElementById("fail-stat-thermal"),
+    failStatTime: document.getElementById("fail-stat-time"),
+    btnFailRetry: document.getElementById("btn-fail-retry"),
+    btnFailMenu: document.getElementById("btn-fail-menu"),
     completeSummary: document.getElementById("complete-summary"),
     statTime: document.getElementById("stat-time"),
     statSeals: document.getElementById("stat-seals"),
@@ -1246,6 +1253,7 @@
     state.contacts = [];
     state.elapsedTime = 0;
     state.remainingTime = def.timeLimit || 120;
+    state.thermalDanger = 0;
     state.score = 0;
     state.screenShake = 0;
     initVatBubbles();
@@ -1296,6 +1304,9 @@
     ui.overlayTitle.classList.toggle("visible", newMode === "title");
     ui.overlayPause.classList.toggle("visible", newMode === "paused");
     ui.overlayComplete.classList.toggle("visible", newMode === "level_complete");
+    if (ui.overlayFailed) {
+      ui.overlayFailed.classList.toggle("visible", newMode === "level_failed");
+    }
     ui.btnPause.setAttribute("aria-pressed", String(newMode === "paused"));
     ui.btnPause.textContent = newMode === "paused" ? "Resume" : "Pause";
     ui.statusState.textContent = `STATE: ${newMode.toUpperCase()}`;
@@ -1322,6 +1333,19 @@
           ? `${state.level.name} fired cleanly with every glaze seal set.`
           : `${state.level.name} cleared. Try gathering all seals for a full kiln bonus.`;
       ui.btnNext.textContent = state.levelIndex < levels.length - 1 ? "Next Level" : "Replay Level 1";
+    }
+
+    if (newMode === "level_failed" && ui.overlayFailed) {
+      const c = state.level.upperCistern;
+      const delivered = c ? c.deliveredParcels : 0;
+      const required = c ? c.requiredParcels : 15;
+      ui.failStatDelivered.textContent = `${delivered} / ${required}`;
+      ui.failStatThermal.textContent = `${Math.round(state.thermalDanger || 0)}%`;
+      ui.failStatTime.textContent = `${Math.max(0, Math.ceil(state.remainingTime || 0))}s`;
+      ui.failedSummary.textContent =
+        state.thermalDanger >= 100
+          ? "Thermal danger limit (100%) reached! Keep parcels and pumps clear of active cracks."
+          : "Firing timer expired before the upper cistern was filled.";
     }
   }
 
@@ -1649,6 +1673,12 @@
 
     state.elapsedTime += dt;
     state.remainingTime = Math.max(0, state.remainingTime - dt);
+    if (state.remainingTime <= 0) {
+      audio.bump();
+      setMode("level_failed");
+      syncUI();
+      return;
+    }
     state.contacts = [];
     state.screenShake = Math.max(0, state.screenShake - dt * 18);
 
@@ -1963,10 +1993,16 @@
           if (hit && p.vy >= -120) {
             p.vy = -420;
             p.grounded = false;
+            state.thermalDanger = Math.min(100, (state.thermalDanger || 0) + 25);
             state.screenShake = Math.max(state.screenShake, 4.5);
             audio.bump();
             spawnParticles(pcxCrack, pcyCrack, 10, { color: "#ff7a33", speedMin: 60, speedMax: 190 });
-            spawnFloatingText(pcxCrack, p.y - 12, "THERMAL CRACK!", "#ff9c54");
+            spawnFloatingText(pcxCrack, p.y - 12, "THERMAL +25%", "#ff9c54");
+            if (state.thermalDanger >= 100) {
+              setMode("level_failed");
+              syncUI();
+              return;
+            }
           }
           if (tc.timer <= 0) {
             tc.phase = "dormant";
@@ -2382,9 +2418,15 @@
           }
           if (hitPump) {
             sp.angularVel *= 0.2;
+            state.thermalDanger = Math.min(100, (state.thermalDanger || 0) + 18 * dt * 6);
             audio.bump();
             spawnParticles(mx, my, 8, { color: "#ff8844", speedMin: 50, speedMax: 150 });
             spawnFloatingText(mx, my - 36, "PUMP OVERHEAT!", "#ff8844");
+            if (state.thermalDanger >= 100) {
+              setMode("level_failed");
+              syncUI();
+              return;
+            }
           }
         }
       }
@@ -4174,13 +4216,19 @@
       enterGameplay(false);
     });
 
-    // Level Complete buttons
+    // Level Complete & Level Failed buttons
     ui.btnNext.addEventListener("click", () => {
       loadLevel(state.levelIndex + 1, false);
       enterGameplay(false);
     });
     ui.btnReplay.addEventListener("click", () => enterGameplay(true));
     ui.btnCompleteMenu.addEventListener("click", () => returnToMainMenu("home"));
+    if (ui.btnFailRetry) {
+      ui.btnFailRetry.addEventListener("click", () => enterGameplay(true));
+    }
+    if (ui.btnFailMenu) {
+      ui.btnFailMenu.addEventListener("click", () => returnToMainMenu("home"));
+    }
 
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(resizeCanvas).observe(canvasMount);

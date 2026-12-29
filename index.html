@@ -310,8 +310,26 @@
             </div>
             <div class="overlay-cta">
               <button id="btn-next" class="primary-clay-btn btn-sheen" type="button">Next Level</button>
-              <button id="btn-replay" class="secondary-brass-btn" type="button">Restart</button>
+              <button id="btn-replay" class="secondary-brass-btn" type="button">Retry</button>
               <button id="btn-complete-menu" class="secondary-brass-btn" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Failed Overlay -->
+        <section id="overlay-failed" class="overlay-card" aria-labelledby="failed-heading">
+          <div class="card-arch-frame compact">
+            <p class="eyebrow">FIRING INTERRUPTED</p>
+            <h2 id="failed-heading">Kiln Chamber Failed</h2>
+            <p id="failed-summary" class="overlay-copy">Thermal danger limit reached or firing time expired.</p>
+            <div class="summary-stats">
+              <div><span>Delivered</span><strong id="fail-stat-delivered">0 / 15</strong></div>
+              <div><span>Thermal</span><strong id="fail-stat-thermal">0%</strong></div>
+              <div><span>Time Left</span><strong id="fail-stat-time">0s</strong></div>
+            </div>
+            <div class="overlay-cta">
+              <button id="btn-fail-retry" class="primary-clay-btn btn-sheen" type="button">Retry</button>
+              <button id="btn-fail-menu" class="secondary-brass-btn" type="button">Main Menu</button>
             </div>
           </div>
         </section>
