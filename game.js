@@ -412,6 +412,8 @@
           w: 176,
           h: 90,
           fill: 0,
+          deliveredParcels: 0,
+          requiredParcels: 12,
         },
         screwPumps: [
           {
@@ -1094,7 +1096,9 @@
             nearPlayer: false,
           }))
         : [],
-      upperCistern: def.upperCistern ? { ...def.upperCistern, fill: 0 } : null,
+      upperCistern: def.upperCistern
+        ? { ...def.upperCistern, fill: 0, deliveredParcels: 0 }
+        : null,
       transferFill: 0,
     };
 
@@ -1975,10 +1979,11 @@
       }
       if (p2 && Math.abs(p2.angularVel) > 0.35 && lvl.upperCistern) {
         const flow = (p2.angularVel / 9.5) * p2.rate * dt;
-        if (flow > 0 && lvl.transferFill > 0.1) {
-          lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow, 0, 1);
-        } else if (flow < 0) {
-          lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow, 0, 1);
+        if (flow < 0) {
+          lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow * 0.4, 0, 1);
+          lvl.upperCistern.deliveredParcels = Math.floor(
+            lvl.upperCistern.fill * lvl.upperCistern.requiredParcels
+          );
         }
       }
 
@@ -2039,13 +2044,33 @@
             // Collision with Upper Cistern!
             if (lvl.upperCistern) {
               const c = lvl.upperCistern;
+              c.deliveredParcels = Math.min(c.requiredParcels, c.deliveredParcels + 1);
+              c.fill = clamp(c.deliveredParcels / c.requiredParcels, 0, 1);
+              state.score += 40;
+              audio.sealCollect(Math.min(6, c.deliveredParcels));
               const surfY = c.y + c.h - 4 - (c.h - 8) * c.fill;
-              spawnParticles(wp.x, surfY, 6, {
+              spawnParticles(wp.x, surfY, 8, {
                 color: lvl.glazePalette.droplet,
                 speedMin: 40,
-                speedMax: 130,
-                angleSpread: Math.PI * 0.8,
+                speedMax: 140,
+                angleSpread: Math.PI * 0.85,
               });
+              spawnFloatingText(wp.x, surfY - 12, `${c.deliveredParcels}/${c.requiredParcels}`, "#9ef4fa");
+              syncUI();
+
+              if (c.deliveredParcels >= c.requiredParcels) {
+                state.score += 300;
+                audio.complete();
+                spawnParticles(c.x + c.w * 0.5, c.y + c.h * 0.5, 28, {
+                  color: "#ffd68a",
+                  speedMin: 80,
+                  speedMax: 290,
+                  angleSpread: Math.PI * 2,
+                  gravity: 110,
+                });
+                setMode("level_complete");
+                syncUI();
+              }
             }
             state.waterParcels.splice(i, 1);
             continue;
@@ -2776,11 +2801,35 @@
     roundRectPath(ctx, c.x, c.y, c.w, c.h, 6);
     ctx.stroke();
 
-    // Clear visual indicator
+    // Water progress bar + parcel counter above Upper Cistern
+    const barW = c.w;
+    const barH = 12;
+    const barX = c.x;
+    const barY = c.y - 24;
+    ctx.fillStyle = "rgba(18, 11, 8, 0.9)";
+    roundRectPath(ctx, barX, barY, barW, barH, 4);
+    ctx.fill();
+    if (c.fill > 0.01) {
+      const bg = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+      bg.addColorStop(0, pal.surfaceMid);
+      bg.addColorStop(1, pal.surfaceBright);
+      ctx.fillStyle = bg;
+      roundRectPath(ctx, barX + 2, barY + 2, (barW - 4) * c.fill, barH - 4, 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#d9a15b";
+    ctx.lineWidth = 1.2;
+    roundRectPath(ctx, barX, barY, barW, barH, 4);
+    ctx.stroke();
+
     ctx.font = "bold 10px Consolas, monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = c.fill >= 0.99 ? "#9ef4fa" : "#f2cf94";
-    ctx.fillText(`UPPER CISTERN ${Math.round(c.fill * 100)}%`, c.x + c.w * 0.5, c.y - 8);
+    ctx.fillText(
+      `PARCELS: ${c.deliveredParcels} / ${c.requiredParcels} (${Math.round(c.fill * 100)}%)`,
+      c.x + c.w * 0.5,
+      barY - 6
+    );
 
     // Lower water source indicator plaque
     const vat = state.vat;
