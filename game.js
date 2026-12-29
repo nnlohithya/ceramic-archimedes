@@ -207,6 +207,10 @@
       this.playTone({ freq: 392.0, duration: 0.24, type: "sine", gain: 0.065 });
       this.playTone({ freq: 587.33, duration: 0.30, type: "triangle", gain: 0.045, delay: 0.06 });
     }
+
+    gearTick(speedRatio = 1) {
+      this.playTone({ freq: 220 + speedRatio * 90, endFreq: 140, duration: 0.035, type: "triangle", gain: 0.025 });
+    }
   }
 
   const audio = new KilnAudio();
@@ -1188,6 +1192,8 @@
         ? def.screwPumps.map((sp) => ({
             ...sp,
             angularVel: 0,
+            speedTier: 2,
+            lastTickStep: 0,
             dragging: false,
             dragPrevAngle: 0,
             hovered: false,
@@ -2068,10 +2074,13 @@
       }
     }
 
-    // Step Archimedes screw-pumps & upper cistern (CW = pump up, CCW = reverse)
+    // Phase 13: Multi-speed (1x/2x/3x), CW/CCW, mechanical feedback & synchronized nodes
     if (lvl.screwPumps && lvl.screwPumps.length > 0) {
       const kbCW = input.isDown("KeyE");
       const kbCCW = input.isDown("KeyQ");
+      const cycleSpeed = input.wasPressed("KeyF");
+      const turbo = input.isDown("ShiftLeft", "ShiftRight");
+      const speedTable = [0, 5.5, 9.5, 14.0];
 
       for (const sp of lvl.screwPumps) {
         const mx = (sp.x1 + sp.x2) * 0.5;
@@ -2084,10 +2093,18 @@
           (Math.hypot(input.mouse.worldX - sp.x1, input.mouse.worldY - sp.y1) < 34 ||
             Math.hypot(input.mouse.worldX - mx, input.mouse.worldY - my) < 44);
 
+        if (cycleSpeed && (sp.nearPlayer || sp.hovered)) {
+          sp.speedTier = (sp.speedTier % 3) + 1;
+          audio.uiClick();
+          spawnFloatingText(sp.x1, sp.y1 - 28, `GEAR ${sp.speedTier}x`, "#f2cf94");
+        }
+
         if (!input.mouse.leftDown) {
           sp.dragging = false;
         }
 
+        const effectiveTier = turbo ? 3 : sp.speedTier;
+        const targetMag = speedTable[effectiveTier];
         let targetVel = 0;
         let driven = false;
         sp.directDriven = false;
@@ -2099,25 +2116,29 @@
           if (delta > Math.PI) delta -= Math.PI * 2;
           if (delta < -Math.PI) delta += Math.PI * 2;
           sp.dragPrevAngle = curAng;
-          sp.angularVel = clamp(delta / dt, -14, 14);
+          sp.angularVel = clamp(delta / dt, -15, 15);
           driven = true;
           sp.directDriven = true;
         } else if (sp.hovered && input.mouse.rightDown) {
-          targetVel = -9.5;
+          targetVel = -targetMag;
           driven = true;
           sp.directDriven = true;
         }
 
         // 2. Mouse wheel scroll over pump (or while standing near pump)
         if ((sp.hovered || sp.nearPlayer) && input.mouse.wheelDelta !== 0) {
-          sp.angularVel = clamp(sp.angularVel - Math.sign(input.mouse.wheelDelta) * 5.2, -13, 13);
+          sp.angularVel = clamp(
+            sp.angularVel - Math.sign(input.mouse.wheelDelta) * (3.2 + effectiveTier * 1.4),
+            -15,
+            15
+          );
           driven = true;
           sp.directDriven = true;
         }
 
         // 3. Keyboard Q (CCW) / E (CW) when player is near
         if (sp.nearPlayer && (kbCW || kbCCW)) {
-          targetVel = (kbCW ? 1 : 0) * 9.5 - (kbCCW ? 1 : 0) * 9.5;
+          targetVel = (kbCW ? 1 : 0) * targetMag - (kbCCW ? 1 : 0) * targetMag;
           driven = true;
           sp.directDriven = true;
         }
@@ -2131,15 +2152,23 @@
 
         sp.spin += sp.angularVel * dt;
         sp.active = Math.abs(sp.angularVel) > 0.35;
+
+        // Mechanical gear-tick feedback synced to quarter-turns
+        const tickStep = Math.floor(sp.spin / (Math.PI * 0.5));
+        if (tickStep !== sp.lastTickStep && sp.active) {
+          sp.lastTickStep = tickStep;
+          audio.gearTick(Math.abs(sp.angularVel) / 14);
+        }
       }
 
       const p1 = lvl.screwPumps[0];
       const p2 = lvl.screwPumps[1];
 
-      // Mechanical shaft coupling: rotating Node 1 (p1) drives connected Node 2 (p2)
-      if (p1 && p2 && !p2.directDriven && Math.abs(p1.angularVel) > 0.1) {
-        p2.angularVel = lerp(p2.angularVel, p1.angularVel * 0.94, 1 - Math.exp(-10 * dt));
-        p2.spin += p2.angularVel * dt;
+      // Synchronized movement between connected nodes via mechanical shaft
+      if (p1 && p2 && !p2.directDriven) {
+        p2.speedTier = p1.speedTier;
+        p2.angularVel = lerp(p2.angularVel, p1.angularVel, 1 - Math.exp(-16 * dt));
+        p2.spin = lerp(p2.spin, p1.spin, 1 - Math.exp(-14 * dt));
         p2.active = Math.abs(p2.angularVel) > 0.35;
       }
 
@@ -3044,16 +3073,16 @@
       ctx.textAlign = "center";
       if (sp.angularVel > 0.35) {
         ctx.fillStyle = "#9ef4fa";
-        ctx.fillText(`${sp.label} · ↻ CW (PUMPING)`, mx, my - 24);
+        ctx.fillText(`${sp.label} · ${sp.speedTier}x ↻ CW`, mx, my - 24);
       } else if (sp.angularVel < -0.35) {
         ctx.fillStyle = "#ffb46e";
-        ctx.fillText(`${sp.label} · ↺ CCW (REVERSE)`, mx, my - 24);
+        ctx.fillText(`${sp.label} · ${sp.speedTier}x ↺ CCW`, mx, my - 24);
       } else if (sp.nearPlayer || sp.hovered) {
         ctx.fillStyle = "#ffe4a8";
-        ctx.fillText(`${sp.label} · [Q] ↺  [E] ↻  / DRAG / SCROLL`, mx, my - 24);
+        ctx.fillText(`${sp.label} (${sp.speedTier}x) · [Q/E] [F] Gear · Drag/Scroll`, mx, my - 24);
       } else {
         ctx.fillStyle = "#d9b386";
-        ctx.fillText(sp.label, mx, my - 24);
+        ctx.fillText(`${sp.label} (${sp.speedTier}x)`, mx, my - 24);
       }
       ctx.restore();
     }
