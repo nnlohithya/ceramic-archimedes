@@ -1158,6 +1158,15 @@
             nearPlayer: false,
           }))
         : [],
+      thermalCrackStates:
+        def.thermalCracksEnabled && def.thermalCracks
+          ? def.thermalCracks.map((pts, idx) => ({
+              pts,
+              phase: idx % 2 === 0 ? "warning" : "dormant",
+              timer: idx % 2 === 0 ? 1.4 : 1.2 + idx * 0.6,
+              progress: 0,
+            }))
+          : [],
       upperCistern: def.upperCistern
         ? { ...def.upperCistern, fill: 0, deliveredParcels: 0 }
         : null,
@@ -1822,6 +1831,56 @@
       }
     }
 
+    // Phase 10: Thermal crack system (warning -> moving active crack -> dormant)
+    if (lvl.thermalCracksEnabled && lvl.thermalCrackStates) {
+      const pcxCrack = p.x + p.w * 0.5;
+      const pcyCrack = p.y + p.h * 0.5;
+      for (const tc of lvl.thermalCrackStates) {
+        tc.timer -= dt;
+        if (tc.phase === "dormant" && tc.timer <= 0) {
+          tc.phase = "warning";
+          tc.timer = 1.4;
+          tc.progress = 0;
+        } else if (tc.phase === "warning" && tc.timer <= 0) {
+          tc.phase = "active";
+          tc.timer = 3.2;
+          tc.progress = 0;
+        } else if (tc.phase === "active") {
+          tc.progress = Math.min(1, tc.progress + dt * 0.65);
+          // Check player collision against active crack segments
+          const maxSeg = Math.max(1, Math.floor(tc.progress * (tc.pts.length - 1)));
+          let hit = false;
+          for (let i = 0; i < maxSeg; i++) {
+            const a = tc.pts[i];
+            const b = tc.pts[i + 1];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const lenSq = dx * dx + dy * dy || 1;
+            const proj = clamp(((pcxCrack - a.x) * dx + (pcyCrack - a.y) * dy) / lenSq, 0, 1);
+            const cx = a.x + proj * dx;
+            const cy = a.y + proj * dy;
+            if (Math.hypot(pcxCrack - cx, pcyCrack - cy) < 22) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit && p.vy >= -120) {
+            p.vy = -420;
+            p.grounded = false;
+            state.screenShake = Math.max(state.screenShake, 4.5);
+            audio.bump();
+            spawnParticles(pcxCrack, pcyCrack, 10, { color: "#ff7a33", speedMin: 60, speedMax: 190 });
+            spawnFloatingText(pcxCrack, p.y - 12, "THERMAL CRACK!", "#ff9c54");
+          }
+          if (tc.timer <= 0) {
+            tc.phase = "dormant";
+            tc.timer = 1.8;
+            tc.progress = 0;
+          }
+        }
+      }
+    }
+
     // Recover squash & tilt
     p.squashX = lerp(p.squashX, 1, 1 - Math.exp(-dt * 12));
     p.squashY = lerp(p.squashY, 1, 1 - Math.exp(-dt * 12));
@@ -2391,30 +2450,65 @@
   }
 
   function drawThermalCracks() {
-    const cracks = state.level.thermalCracks;
-    if (!cracks || cracks.length === 0) return;
-    const pulse = 0.72 + Math.sin(state.globalTime * 3.4) * 0.28;
+    const states = state.level.thermalCrackStates;
+    if (!states || states.length === 0) return;
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    for (const pts of cracks) {
-      if (pts.length < 2) continue;
-      // Outer ember glow
-      ctx.strokeStyle = `rgba(255, 92, 32, ${0.42 * pulse})`;
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.stroke();
 
-      // Inner molten core
-      ctx.strokeStyle = `rgba(255, 212, 128, ${0.88 * pulse})`;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.stroke();
+    for (const tc of states) {
+      const pts = tc.pts;
+      if (pts.length < 2 || tc.phase === "dormant") continue;
+
+      if (tc.phase === "warning") {
+        // Pulsing dashed warning line + expanding origin ring before crack erupts
+        const blink = 0.45 + Math.abs(Math.sin(state.globalTime * 11)) * 0.55;
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = `rgba(255, 196, 84, ${0.75 * blink})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const ringR = 8 + ((1.4 - tc.timer) / 1.4) * 18;
+        ctx.strokeStyle = `rgba(255, 120, 48, ${blink})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (tc.phase === "active") {
+        // Moving glowing crack line along predefined path
+        const totalSegs = pts.length - 1;
+        const exact = tc.progress * totalSegs;
+        const fullSegs = Math.floor(exact);
+        const frac = exact - fullSegs;
+
+        const drawPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i <= fullSegs; i++) {
+            ctx.lineTo(pts[i].x, pts[i].y);
+          }
+          if (fullSegs < totalSegs) {
+            const a = pts[fullSegs];
+            const b = pts[fullSegs + 1];
+            ctx.lineTo(lerp(a.x, b.x, frac), lerp(a.y, b.y, frac));
+          }
+        };
+
+        ctx.strokeStyle = "rgba(255, 84, 24, 0.55)";
+        ctx.lineWidth = 9;
+        drawPath();
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffd88a";
+        ctx.lineWidth = 2.8;
+        drawPath();
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
