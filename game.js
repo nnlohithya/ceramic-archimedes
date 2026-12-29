@@ -264,6 +264,7 @@
         leftPressed: false,
         rightDown: false,
         rightPressed: false,
+        wheelDelta: 0,
       };
 
       this._bindEvents();
@@ -339,6 +340,17 @@
       this.canvas.addEventListener("contextmenu", (e) => {
         e.preventDefault();
       });
+
+      this.canvas.addEventListener(
+        "wheel",
+        (e) => {
+          if (state.mode !== "playing") return;
+          e.preventDefault();
+          this._toWorld(e.clientX, e.clientY);
+          this.mouse.wheelDelta += clamp(e.deltaY, -120, 120);
+        },
+        { passive: false }
+      );
     }
 
     isDown(...codes) {
@@ -358,6 +370,7 @@
       this.justReleased.clear();
       this.mouse.leftPressed = false;
       this.mouse.rightPressed = false;
+      this.mouse.wheelDelta = 0;
     }
   }
 
@@ -1069,7 +1082,16 @@
       ...def,
       seals: def.seals.map((s) => ({ ...s, collected: false })),
       bobbers: def.bobbers.map((b) => ({ ...b })),
-      screwPumps: def.screwPumps ? def.screwPumps.map((sp) => ({ ...sp })) : [],
+      screwPumps: def.screwPumps
+        ? def.screwPumps.map((sp) => ({
+            ...sp,
+            angularVel: 0,
+            dragging: false,
+            dragPrevAngle: 0,
+            hovered: false,
+            nearPlayer: false,
+          }))
+        : [],
       upperCistern: def.upperCistern ? { ...def.upperCistern, fill: 0 } : null,
       transferFill: 0,
     };
@@ -1478,10 +1500,26 @@
     p.aimAngle = Math.atan2(input.mouse.worldY - pcy, input.mouse.worldX - pcx);
 
     if (input.mouse.leftPressed) {
-      fireGlazeBead();
+      let grabbedPump = false;
+      if (lvl.screwPumps) {
+        for (const sp of lvl.screwPumps) {
+          if (Collisions.circleCircle(input.mouse.worldX, input.mouse.worldY, 6, sp.x1, sp.y1, 28)) {
+            sp.dragging = true;
+            sp.dragPrevAngle = Math.atan2(input.mouse.worldY - sp.y1, input.mouse.worldX - sp.x1);
+            grabbedPump = true;
+            break;
+          }
+        }
+      }
+      if (!grabbedPump) {
+        fireGlazeBead();
+      }
     }
     if (input.mouse.rightPressed) {
-      triggerPointerRipple();
+      const hoveringPump = lvl.screwPumps && lvl.screwPumps.some((sp) => sp.hovered);
+      if (!hoveringPump) {
+        triggerPointerRipple();
+      }
     }
     if (input.wasPressed("KeyE")) {
       triggerKilnPulse();
@@ -1852,18 +1890,78 @@
       }
     }
 
-    // Step Archimedes screw-pumps & upper cistern
+    // Step Archimedes screw-pumps & upper cistern (CW = pump up, CCW = reverse)
     if (lvl.screwPumps && lvl.screwPumps.length > 0) {
+      const kbCW = input.isDown("KeyE");
+      const kbCCW = input.isDown("KeyQ");
+
+      for (const sp of lvl.screwPumps) {
+        const mx = (sp.x1 + sp.x2) * 0.5;
+        const my = (sp.y1 + sp.y2) * 0.5;
+        sp.nearPlayer =
+          Math.hypot(pcx - sp.x1, pcy - sp.y1) < 140 ||
+          Math.hypot(pcx - mx, pcy - my) < 140;
+        sp.hovered =
+          input.mouse.inside &&
+          (Math.hypot(input.mouse.worldX - sp.x1, input.mouse.worldY - sp.y1) < 34 ||
+            Math.hypot(input.mouse.worldX - mx, input.mouse.worldY - my) < 44);
+
+        if (!input.mouse.leftDown) {
+          sp.dragging = false;
+        }
+
+        let targetVel = 0;
+        let driven = false;
+
+        // 1. Mouse drag on crank wheel (1:1 angular delta)
+        if (sp.dragging && input.mouse.leftDown) {
+          const curAng = Math.atan2(input.mouse.worldY - sp.y1, input.mouse.worldX - sp.x1);
+          let delta = curAng - sp.dragPrevAngle;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          if (delta < -Math.PI) delta += Math.PI * 2;
+          sp.dragPrevAngle = curAng;
+          sp.angularVel = clamp(delta / dt, -14, 14);
+          driven = true;
+        } else if (sp.hovered && input.mouse.rightDown) {
+          targetVel = -9.5;
+          driven = true;
+        }
+
+        // 2. Mouse wheel scroll over pump (or while standing near pump)
+        if ((sp.hovered || sp.nearPlayer) && input.mouse.wheelDelta !== 0) {
+          sp.angularVel = clamp(sp.angularVel - Math.sign(input.mouse.wheelDelta) * 5.2, -13, 13);
+          driven = true;
+        }
+
+        // 3. Keyboard Q (CCW) / E (CW) when player is near
+        if (sp.nearPlayer && (kbCW || kbCCW)) {
+          targetVel = (kbCW ? 1 : 0) * 9.5 - (kbCCW ? 1 : 0) * 9.5;
+          driven = true;
+        }
+
+        if (driven && !sp.dragging && targetVel !== 0) {
+          sp.angularVel = lerp(sp.angularVel, targetVel, 1 - Math.exp(-12 * dt));
+        } else if (!driven) {
+          sp.angularVel *= Math.exp(-5.2 * dt);
+          if (Math.abs(sp.angularVel) < 0.04) sp.angularVel = 0;
+        }
+
+        sp.spin += sp.angularVel * dt;
+        sp.active = Math.abs(sp.angularVel) > 0.35;
+      }
+
       const p1 = lvl.screwPumps[0];
       const p2 = lvl.screwPumps[1];
-      if (p1 && p1.active) {
-        p1.spin += dt * 7.5;
-        lvl.transferFill = Math.min(1, lvl.transferFill + p1.rate * dt);
+      if (p1 && Math.abs(p1.angularVel) > 0.35) {
+        const flow = (p1.angularVel / 9.5) * p1.rate * dt;
+        lvl.transferFill = clamp(lvl.transferFill + flow, 0, 1);
       }
-      if (p2 && p2.active) {
-        p2.spin += dt * 7.5;
-        if (lvl.transferFill > 0.12 && lvl.upperCistern) {
-          lvl.upperCistern.fill = Math.min(1, lvl.upperCistern.fill + p2.rate * dt);
+      if (p2 && Math.abs(p2.angularVel) > 0.35 && lvl.upperCistern) {
+        const flow = (p2.angularVel / 9.5) * p2.rate * dt;
+        if (flow > 0 && lvl.transferFill > 0.1) {
+          lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow, 0, 1);
+        } else if (flow < 0) {
+          lvl.upperCistern.fill = clamp(lvl.upperCistern.fill + flow, 0, 1);
         }
       }
     }
@@ -2427,15 +2525,17 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Animated helical Archimedes screw coils
+      // Animated helical Archimedes screw coils (modulo wraps cleanly for CW & CCW)
       ctx.save();
       ctx.beginPath();
       ctx.rect(4, -10, len - 8, 20);
       ctx.clip();
-      const phase = sp.spin % 22;
-      ctx.strokeStyle = sp.active ? pal.surfaceBright : "#c98b4b";
+      const coilSpacing = 22;
+      const phase = (((sp.spin * 6) % coilSpacing) + coilSpacing) % coilSpacing;
+      ctx.strokeStyle =
+        sp.angularVel > 0.35 ? pal.surfaceBright : sp.angularVel < -0.35 ? "#ffb46e" : "#c98b4b";
       ctx.lineWidth = 3.2;
-      for (let x = -22 + phase; x < len + 22; x += 22) {
+      for (let x = -coilSpacing + phase; x < len + coilSpacing; x += coilSpacing) {
         ctx.beginPath();
         ctx.moveTo(x, -10);
         ctx.lineTo(x + 12, 10);
@@ -2444,11 +2544,18 @@
       ctx.restore();
       ctx.restore();
 
-      // Intake crank wheel at (x1, y1)
+      // Intake crank wheel at (x1, y1) with hover/drag ring
       ctx.save();
       ctx.translate(sp.x1, sp.y1);
-      ctx.rotate(sp.spin * 0.6);
-      ctx.fillStyle = sp.active ? pal.surfaceMid : "#8a5a2b";
+      if (sp.hovered || sp.nearPlayer || sp.dragging) {
+        ctx.strokeStyle = sp.dragging ? "#9ef4fa" : "rgba(244, 210, 153, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.rotate(sp.spin * 0.65);
+      ctx.fillStyle = sp.angularVel > 0.35 ? pal.surfaceMid : sp.angularVel < -0.35 ? "#b85c2e" : "#8a5a2b";
       ctx.beginPath();
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
@@ -2463,15 +2570,25 @@
       ctx.stroke();
       ctx.restore();
 
-      // Clear visual indicator & prompt
+      // Clear visual feedback: direction + keyboard/mouse prompt
       const mx = (sp.x1 + sp.x2) * 0.5;
       const my = (sp.y1 + sp.y2) * 0.5;
-      const near = Math.hypot(pcx - sp.x1, pcy - sp.y1) < 128 || Math.hypot(pcx - mx, pcy - my) < 128;
       ctx.save();
       ctx.font = "bold 10px Consolas, monospace";
       ctx.textAlign = "center";
-      ctx.fillStyle = sp.active ? "#9ef4fa" : near ? "#ffe4a8" : "#d9b386";
-      ctx.fillText(sp.active ? `${sp.label} · ACTIVE` : `${sp.label} [E / LMB]`, mx, my - 24);
+      if (sp.angularVel > 0.35) {
+        ctx.fillStyle = "#9ef4fa";
+        ctx.fillText(`${sp.label} · ↻ CW (PUMPING)`, mx, my - 24);
+      } else if (sp.angularVel < -0.35) {
+        ctx.fillStyle = "#ffb46e";
+        ctx.fillText(`${sp.label} · ↺ CCW (REVERSE)`, mx, my - 24);
+      } else if (sp.nearPlayer || sp.hovered) {
+        ctx.fillStyle = "#ffe4a8";
+        ctx.fillText(`${sp.label} · [Q] ↺  [E] ↻  / DRAG / SCROLL`, mx, my - 24);
+      } else {
+        ctx.fillStyle = "#d9b386";
+        ctx.fillText(sp.label, mx, my - 24);
+      }
       ctx.restore();
     }
   }
