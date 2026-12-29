@@ -667,6 +667,14 @@
       return dx * dx + dy * dy <= sum * sum;
     },
 
+    pointToSegmentDist(px, py, ax, ay, bx, by) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy || 1;
+      const proj = clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1);
+      return Math.hypot(px - (ax + proj * dx), py - (ay + proj * dy));
+    },
+
     resolveHorizontal(entity, platforms, contacts) {
       for (let i = 0; i < platforms.length; i++) {
         const p = platforms[i];
@@ -2205,6 +2213,68 @@
         if (Collisions.circleAabbOverlap(wp.x, wp.y, wp.r, p)) {
           p.glazeCoat = Math.min(1, p.glazeCoat + 0.04);
         }
+
+        // Phase 11: Vulnerable water parcel vs active thermal crack danger zone
+        if (lvl.thermalCracksEnabled && lvl.thermalCrackStates) {
+          let evaporated = false;
+          for (const tc of lvl.thermalCrackStates) {
+            if (tc.phase !== "active") continue;
+            const maxSeg = Math.max(1, Math.floor(tc.progress * (tc.pts.length - 1)));
+            for (let s = 0; s < maxSeg; s++) {
+              const d = Collisions.pointToSegmentDist(
+                wp.x,
+                wp.y,
+                tc.pts[s].x,
+                tc.pts[s].y,
+                tc.pts[s + 1].x,
+                tc.pts[s + 1].y
+              );
+              if (d < wp.r + 14) {
+                evaporated = true;
+                break;
+              }
+            }
+            if (evaporated) break;
+          }
+          if (evaporated) {
+            state.score = Math.max(0, state.score - 15);
+            audio.bump();
+            spawnParticles(wp.x, wp.y, 10, { color: "#ffd8a8", speedMin: 40, speedMax: 130, gravity: -60 });
+            spawnFloatingText(wp.x, wp.y - 10, "EVAPORATED -15", "#ff9c54");
+            syncUI();
+            state.waterParcels.splice(i, 1);
+            continue;
+          }
+        }
+      }
+
+      // Phase 11: Active pump mechanism vs thermal crack danger zone
+      if (lvl.thermalCracksEnabled && lvl.thermalCrackStates) {
+        for (const sp of lvl.screwPumps) {
+          if (!sp.active) continue;
+          const mx = (sp.x1 + sp.x2) * 0.5;
+          const my = (sp.y1 + sp.y2) * 0.5;
+          let hitPump = false;
+          for (const tc of lvl.thermalCrackStates) {
+            if (tc.phase !== "active") continue;
+            const maxSeg = Math.max(1, Math.floor(tc.progress * (tc.pts.length - 1)));
+            for (let s = 0; s < maxSeg; s++) {
+              const d1 = Collisions.pointToSegmentDist(sp.x1, sp.y1, tc.pts[s].x, tc.pts[s].y, tc.pts[s + 1].x, tc.pts[s + 1].y);
+              const d2 = Collisions.pointToSegmentDist(mx, my, tc.pts[s].x, tc.pts[s].y, tc.pts[s + 1].x, tc.pts[s + 1].y);
+              if (d1 < 26 || d2 < 26) {
+                hitPump = true;
+                break;
+              }
+            }
+            if (hitPump) break;
+          }
+          if (hitPump) {
+            sp.angularVel *= 0.2;
+            audio.bump();
+            spawnParticles(mx, my, 8, { color: "#ff8844", speedMin: 50, speedMax: 150 });
+            spawnFloatingText(mx, my - 36, "PUMP OVERHEAT!", "#ff8844");
+          }
+        }
       }
     }
 
@@ -2479,6 +2549,11 @@
         ctx.beginPath();
         ctx.arc(pts[0].x, pts[0].y, ringR, 0, Math.PI * 2);
         ctx.stroke();
+
+        ctx.font = "bold 10px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = `rgba(255, 210, 120, ${blink})`;
+        ctx.fillText("⚠ DANGER", pts[0].x, pts[0].y - 16);
       } else if (tc.phase === "active") {
         // Moving glowing crack line along predefined path
         const totalSegs = pts.length - 1;
@@ -2498,6 +2573,12 @@
             ctx.lineTo(lerp(a.x, b.x, frac), lerp(a.y, b.y, frac));
           }
         };
+
+        // Clear danger-zone aura
+        ctx.strokeStyle = "rgba(255, 72, 24, 0.22)";
+        ctx.lineWidth = 22;
+        drawPath();
+        ctx.stroke();
 
         ctx.strokeStyle = "rgba(255, 84, 24, 0.55)";
         ctx.lineWidth = 9;
